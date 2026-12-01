@@ -1,0 +1,4 @@
+# Données de prospection : jamais dans le site public (elles s'importent dans le téléphone)
+data/prospects.json
+radar-fournil-donnees.json
+*.zip

@@ -365,7 +365,7 @@ const FAM_LABEL={art:'🥖 Artisans (boulangerie, pâtisserie, chocolat)',ind:'�
 const CAT_EMOJI={BP:'🥐',BL:'🥖',PAT:'🍰',CHO:'🍫',IND:'🏭',TRA:'🍽️',RES:'🍴',SDT:'☕'};
 const TIER_NAME={te:'Très élevé',el:'Élevé',mo:'Moyen',fa:'Faible'};
 const NET_T={integre:'réseau intégré',franchise:'franchise',local:'réseau local'};
-const VERIF={off:'Confirmé au registre',osm:'Vu sur la carte, à vérifier',ann:'Annuaire seul, à vérifier',gm:'Vu sur Google Maps · SIRET non trouvé',autre:'Autre activité déclarée',ferme:'Fermé au registre',manuel:'Ajout manuel'};
+const VERIF={web:'Vu sur Google Maps, à vérifier',off:'Confirmé au registre',osm:'Vu sur la carte, à vérifier',ann:'Annuaire seul, à vérifier',gm:'Vu sur Google Maps · SIRET non trouvé',autre:'Autre activité déclarée',ferme:'Fermé au registre',manuel:'Ajout manuel'};
 const DEF_COEUR=['Lyon 3e','Lyon 6e','Lyon 7e','Lyon 8e','Villeurbanne','Vaulx-en-Velin','Meyzieu','Chassieu'];
 
 /* ---------- base de prospects ---------- */
@@ -391,6 +391,7 @@ async function loadBase(){
 }
 async function importBundle(file){
   let b;try{b=JSON.parse(await file.text());}catch(e){toast('Fichier illisible.');return;}
+  if(Array.isArray(b)||(b&&Array.isArray(b.cibles))){importCibles(Array.isArray(b)?b:b.cibles);return;}
   if(b&&b.app==='radar-fournil-donnees')b={p:b.p,c:b.c};
   if(!validBundle(b)){toast('Ce n’est pas un fichier de données Radar Fournil.');return;}
   try{if(!IDB.db)await IDB.open();await IDB.put('bundle',b);}catch(e){toast('Impossible d’enregistrer les données dans l’appareil.');return;}
@@ -472,6 +473,7 @@ function mergedRecords(){
   for(const ch of chunks){
     for(const x of ch.records||[]){
       if(ch.kind==='manual'){map.set(x.id,{...x,src:[['manuel',null]]});continue;}
+      if(ch.kind==='cibles'){if(!map.has(x.id))map.set(x.id,x);continue;}
       if(ch.kind!=='sirene')continue;
       const id=x.match&&map.has(x.match)?x.match:'i'+x.srt;
       if(map.has(id))map.set(id,applySirene(map.get(id),x,ch.date));
@@ -753,6 +755,7 @@ function computeScore(e,ctx){
   if(e.type==='SOC'&&!e.st) pen(e.fj==='EI'||!e.fj?-12:-8,'Société recensée sans adresse ni point de vente identifié.');
   else if(!e.shop&&e.fj==='EI'&&!(e.effc>=1)) pen(-8,'Entrepreneur individuel sans vitrine identifiée : activité à domicile possible.');
   if(e.v==='gm') pen(-12,'Vu sur Google Maps mais introuvable au registre (SIRET non trouvé) : existence et activité à vérifier.');
+  if(e.v==='web') pen(-6,'Repéré sur Google Maps, pas encore rapproché du registre officiel : existence et opposition à la prospection à vérifier.');
   if(e.v==='ann') pen(-10,'Non retrouvé au registre à cette adresse (annuaire tiers seul) : existence à vérifier.');
   if(e.v==='autre') pen(-6,'Entreprise enregistrée sous un autre code d’activité'+(e.autreNaf?' (NAF '+e.autreNaf+')':'')+' : vérifier qu’elle fabrique bien.');
   if(e.naf==='10.71B') pen(-10,'Terminal de cuisson (NAF 10.71B) : cuit des produits livrés, peu d’achats d’ingrédients attendus (hypothèse à vérifier).');
@@ -873,7 +876,7 @@ function stateChips(e){
   if(e.f.opp)h+=chip('Opposition','crit');
   if(e.op)h+=chip('Opposition registre',e.locked?'crit':'warn');
   if(e.nd)h+=chip('Diffusion partielle','warn');
-  if(!e.ferme&&['osm','ann','autre','gm'].includes(e.v))h+=chip({osm:'À vérifier · vu sur la carte',ann:'À vérifier · annuaire',autre:'Autre activité',gm:'SIRET non trouvé · Google Maps'}[e.v],'warn');
+  if(!e.ferme&&['osm','ann','autre','gm','web'].includes(e.v))h+=chip({web:'À vérifier · Google Maps',osm:'À vérifier · vu sur la carte',ann:'À vérifier · annuaire',autre:'Autre activité',gm:'SIRET non trouvé · Google Maps'}[e.v],'warn');
   if(e.ageM!==null&&e.ageM<12)h+=chip('Nouveau','good');
   if(e.netT&&e.netT!=='local')h+=chip(NET_T[e.netT],'warn');
   return h;
@@ -1097,7 +1100,7 @@ function matches(e,f){
   if(f.q){const t=norm(f.q).split(' ');if(!t.every(x=>e.q.includes(x)))return false;}
   /* les fermés restent masqués, sauf demande explicite, recherche par nom ou suivi commercial */
   if(e.ferme&&!(f.verif==='ferme'||f.verif==='all'||f.q||(f.status&&f.status!=='nouveau')))return false;
-  if(f.verif){const ok={off:e.v==='off'&&!e.ferme,check:['osm','ann','autre','gm'].includes(e.v)&&!e.ferme,gm:e.v==='gm'&&!e.ferme,osm:e.v==='osm'&&!e.ferme,ann:e.v==='ann'&&!e.ferme,autre:e.v==='autre'&&!e.ferme,ferme:!!e.ferme,all:true}[f.verif];if(!ok)return false;}
+  if(f.verif){const ok={off:e.v==='off'&&!e.ferme,check:['osm','ann','autre','gm','web'].includes(e.v)&&!e.ferme,gm:e.v==='gm'&&!e.ferme,osm:e.v==='osm'&&!e.ferme,ann:e.v==='ann'&&!e.ferme,autre:e.v==='autre'&&!e.ferme,ferme:!!e.ferme,all:true}[f.verif];if(!ok)return false;}
   if(f.dispo==='ok'&&e.noProspect)return false;
   if(f.dispo==='no'&&!e.locked)return false;
   if(f.tier&&e.locked)return false;
@@ -1222,6 +1225,7 @@ VIEWS.fiche=(v,id,fresh)=>{
   if(e.op)h+='<div class="notice '+(e.locked?'crit':'warn')+'"><strong>Opposition à la prospection.</strong> Le registre SIRENE indique que cette entreprise s’oppose à la réutilisation de ses données pour la prospection commerciale (art. R.123-320 du Code de commerce). '+(e.locked?'La fiche reste visible pour que le secteur soit complet, mais elle est exclue des suggestions, tournées et exports, et ses coordonnées ne sont pas reprises. Si c’est déjà un de vos clients, passez-la en « Client ».':'Fiche suivie comme client : n’utilisez que les informations de votre relation commerciale.')+'</div>';
   if(e.blocked&&!(e.locked&&!e.ferme&&!(e.proc&&e.proc.c==='LJ')))h+='<div class="notice crit"><strong>'+esc(e.sc.block)+'</strong></div>';
   if(!e.ferme&&e.v==='gm')h+='<div class="notice warn">Repéré sur Google Maps, mais introuvable au registre officiel : SIRET non trouvé. Seuls le nom et l’adresse sont repris. Vérifiez sur place.</div>';
+  if(!e.ferme&&e.v==='web')h+='<div class="notice warn">Repérée sur Google Maps, pas encore rapprochée du registre officiel : vérifie sur place qu’elle existe toujours, et au premier contact qu’elle accepte la prospection.'+((e.links||[]).length?' '+extLink(e.links[0],'Voir la source'):'')+'</div>';
   if(!e.ferme&&e.v==='ann')h+='<div class="notice warn">Non retrouvé au registre à cette adresse : cette fiche vient d’un annuaire tiers. Vérifiez avant de vous déplacer.</div>';
   if(!e.ferme&&e.v==='osm')h+='<div class="notice warn">Commerce relevé sur OpenStreetMap (carte collaborative), non rapproché d’un établissement du registre : nom et activité à confirmer sur place.</div>';
   if(!e.ferme&&e.v==='autre')h+='<div class="notice warn">L’entreprise est active au registre sous un autre code d’activité'+(e.autreNaf?' (NAF '+esc(e.autreNaf)+')':'')+' : vérifiez qu’elle fabrique bien.</div>';
@@ -1959,6 +1963,8 @@ VIEWS.donnees=v=>{
   h+='<section class="panel"><h2>2. Suivre le BODACC</h2><p class="small">Annonces officielles : procédures collectives, cessions, immatriculations, changements d’administration, radiations.</p><div class="actions"><button class="btn primary" data-act="imp-bodacc"'+(ready()?'':' disabled')+'>Importer un export BODACC</button></div></section>';
   h+='<section class="panel"><h2>3. Placer les établissements sur la carte</h2><p class="small">La plupart sont déjà placés. <span class="num">'+n(geo)+'</span> positions connues, <span class="num">'+n(toGeocode().length)+'</span> adresses restent à géocoder. Exportez le fichier, déposez-le sur le géocodeur officiel (colonnes à géocoder : adresse, code_postal, commune), puis réimportez le résultat.</p><div class="actions">'+(CAP.downloads?'<button class="btn sm primary" data-act="geo-export">Exporter les adresses</button>':'')+extLink('https://adresse.data.gouv.fr/outils/csv','Ouvrir le géocodeur','btn sm')+'<button class="btn sm" data-act="geo-import"'+(ready()?'':' disabled')+'>Importer le résultat</button></div></section>';
   h+='<section class="panel"><h2>🔄 Mettre à jour la liste des prospects</h2><p class="small">Liste actuelle : données du <strong>'+frDate(BASE.meta.consulte)+'</strong> · '+plural(BASE.records.length,'établissement')+'.</p><p class="small muted">Charge le nouveau fichier <strong>radar-fournil-donnees.json</strong> que Claude t’a préparé. Tes comptes-rendus, relances, tournées et clients sont conservés. Fais une sauvegarde juste avant, par sécurité.</p><label class="btn primary sm" style="position:relative;align-self:flex-start">📂 Charger le nouveau fichier<input type="file" accept=".json,application/json" data-change="bundle-file" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></section>';
+  const nC=[...ST.imports.values()].filter(c=>c.kind==='cibles').reduce((a,c)=>a+(c.records||[]).length,0);
+  h+='<section class="panel"><h2>➕ Ajouter de nouvelles cibles</h2><p class="small">Traiteurs, restaurants, salons de thé, fabriques… Charge le fichier <strong>nouvelles-cibles.json</strong>, ou colle son contenu ci-dessous. Les doublons et les communes hors secteur sont ignorés.'+(nC?' <strong>'+plural(nC,'cible ajoutée','cibles ajoutées')+'</strong> pour l’instant.':'')+'</p><label class="btn primary sm" style="position:relative;align-self:flex-start">📂 Choisir le fichier<input type="file" accept=".json,application/json,text/plain" data-change="bundle-file" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label><textarea id="cibles-text" placeholder="…ou colle ici le texte [ { &quot;cat&quot;: &quot;TRA&quot;, … } ]" style="min-height:90px"></textarea><div class="actions"><button class="btn sm" data-act="cibles-paste">Importer le texte collé</button>'+(nC?'<button class="btn sm ghost danger" data-act="cibles-del">Retirer les cibles ajoutées</button>':'')+'</div></section>';
   h+='<section class="panel"><h2>Sauvegarde de vos saisies</h2><p class="small">Tes fiches, comptes-rendus et tournées sont enregistrés <strong>uniquement dans ce téléphone</strong>. Si tu changes de téléphone ou effaces les données du navigateur, ils sont perdus : télécharge une sauvegarde chaque semaine (et pour passer du téléphone à l’ordinateur, restaure-la sur l’autre appareil).</p><div class="actions">'+(CAP.downloads?'<button class="btn sm" data-act="backup">Télécharger la sauvegarde (JSON)</button>':'')+'</div><label class="small">Restaurer une sauvegarde<input type="file" accept=".json,application/json" data-change="restore"></label></section>';
   h+='<section class="panel"><h2>Potentiel annuel : vos hypothèses</h2><p class="small muted">Aucun montant n’est prérempli. Indiquez, selon votre expérience, les achats annuels adressables d’un client type par taille ; le tableau de bord affichera une estimation clairement signalée. Un montant saisi sur une fiche remplace l’hypothèse.</p><form data-form="hyp" class="form">'+PANIER_KEYS.map(([k,l])=>field(l+' (€/an)','p_'+k,cfg.paniers[k],'inputmode="decimal" maxlength="10"')).join('')+field('Part captable (%)','part',cfg.part,'inputmode="decimal" maxlength="3" placeholder="100"')+'<div><button class="btn primary" type="submit"'+(ready()?'':' disabled')+'>Enregistrer</button></div></form></section>';
   h+='<section class="panel"><h2>Cœur de secteur</h2><p class="small muted">Utilisé par le filtre « Zone » et les propositions de tournées.</p><div class="filters">'+communes().map(c=>'<label class="check"><input type="checkbox" data-change="coeur" value="'+esc(c)+'"'+(cfg.coeur.includes(c)?' checked':'')+(ready()?'':' disabled')+'>'+esc(c)+'</label>').join('')+'</div></section>';
@@ -1988,7 +1994,7 @@ function feuOf(e){
   if((f.act||[]).some(a=>a.sample&&!a.sampleBack&&a.date<=addDays(-7)))return {k:'o',why:'Échantillon à récupérer'};
   if(lv&&lv.ressenti==='moyen')return {k:'o',why:'Visite mitigée'};
   if(f.next&&f.next.date===TODAY)return {k:'o',why:'À relancer aujourd’hui'};
-  if(['osm','ann','autre','gm'].includes(e.v))return {k:'o',why:'À vérifier'};
+  if(['osm','ann','autre','gm','web'].includes(e.v))return {k:'o',why:'À vérifier'};
   if(e.statut==='client')return {k:'v',why:'Client'};
   if(e.tier==='te'||e.tier==='el')return {k:'v',why:'Chaud'};
   if(e.tier==='mo')return {k:'o',why:'Potentiel moyen'};
@@ -2578,6 +2584,68 @@ ACTIONS['cal-m']=el=>{const [y,m]=CAL_M.split('-').map(Number),d=new Date(y,m-1+
 ACTIONS['vis-f']=el=>{VIS_F=el.dataset.f;render();};
 INPUTS.visq=el=>{clearTimeout(INPUTS.visq.t);INPUTS.visq.t=setTimeout(()=>{VIS_Q=el.value;const pos=el.selectionStart;render();const i=$('input[data-input=visq]');if(i){i.focus();try{i.setSelectionRange(pos,pos);}catch(x){}}},250);};
 ACTIONS.goal=()=>openModal('🎯 Objectif de la semaine','<form data-form="modal" class="form">'+field('Nombre de visites par semaine','goal',goalWeek(),'type="number" min="1" max="100" required')+submitRow()+'</form>',v=>{const n=Math.max(1,Math.min(100,num(v.goal)||15));return saveMeta('settings',{...(meta('settings')||{}),goalWeek:n});});
+
+/* ---------- ajout de nouvelles cibles (fichier nouvelles-cibles.json ou texte collé) ---------- */
+const CIBLE_V={registre:'off',carte:'osm',annuaire:'web'};
+const hstr=s=>{let h=5381;for(const c of String(s))h=((h*33)^c.charCodeAt(0))>>>0;return h.toString(36);};
+function cibleId(x){
+  const s=String(x.siret||'').replace(/\D/g,'');if(s.length===14)return 'i'+s;
+  const pid=((x.sources||[]).join(' ').match(/place_id:([\w-]+)/)||[])[1];if(pid)return 'g'+pid;
+  return 'c'+hstr(norm(x.nom)+'|'+(x.code_postal||''));
+}
+function prepareCibles(arr){
+  const coms=new Set(communes()),list=data().list,out=[],res={lues:0,ajout:0,doublon:0,hors:0,invalide:0};
+  const ids=new Set(list.map(e=>e.id));
+  for(const x of arr){
+    res.lues++;
+    if(!x||typeof x!=='object'||!['IND','TRA','RES','SDT','BP','BL','PAT','CHO'].includes(x.cat)||!String(x.nom||'').trim()){res.invalide++;continue;}
+    if(!coms.has(x.commune)){res.hors++;continue;}
+    const id=cibleId(x);
+    if(ids.has(id)){res.doublon++;continue;}
+    const lat=num(x.lat),lon=num(x.lon),srt=String(x.siret||'').replace(/\D/g,'');
+    const dup=list.find(e=>(srt.length===14&&e.srt===srt)||(e.com===x.commune&&(norm(e.n)===norm(x.nom)||(e.geo&&lat!==null&&km([e.geo[0],e.geo[1]],[lat,lon])<0.06&&sameName(e.n+' '+(e.alt||[]).join(' '),x.nom)))));
+    if(dup){res.doublon++;continue;}
+    const v=CIBLE_V[x.verification]||'web',sk=v==='off'?'sirene':v==='osm'?'osm':'gmaps';
+    const r={id,n:String(x.nom).trim().slice(0,90),cat:x.cat,acts:x.cat==='BP'?['B','P']:x.cat==='PAT'?['P']:x.cat==='CHO'?['C']:['BL','IND'].includes(x.cat)?['B']:[],com:x.commune,pc:String(x.code_postal||''),type:'PDV',v,src:[[sk,null]]};
+    const set=(k,val,src)=>{if(val!==null&&val!==undefined&&String(val).trim()){r[k]=String(val).trim();r[k+'k']=src||sk;}};
+    set('st',x.adresse);set('tel',x.opposition||x.diffusion_partielle?null:x.telephone);set('web',x.site_web);set('dir',x.opposition||x.diffusion_partielle?null:x.dirigeant,'sirene');
+    set('cre',/^\d{4}-\d{2}-\d{2}$/.test(x.creation||'')?x.creation:null,'sirene');set('eff',x.effectif,'sirene');set('fj',x.forme_juridique,'sirene');
+    if(x.horaires&&!/^Mo-Su 00:00-24:00$/.test(x.horaires))r.hor=String(x.horaires);
+    if(srt.length===14){r.srt=srt;r.sir=srt.slice(0,9);}
+    if(x.naf)r.naf=String(x.naf);
+    if(lat!==null&&lon!==null&&lat>45.4&&lat<46.1&&lon>4.6&&lon<5.4)r.ll=[lon,lat];
+    if(x.opposition)r.op=true;if(x.diffusion_partielle)r.nd=true;
+    if(Array.isArray(x.sources))r.links=x.sources.filter(u=>/^https:\/\//.test(u)).slice(0,4);
+    ids.add(id);out.push(r);res.ajout++;
+  }
+  return {out,res};
+}
+function importCibles(arr){
+  if(!BASE.meta){toast('Charge d’abord la liste des prospects.');return;}
+  const {out,res}=prepareCibles(arr),by={};out.forEach(r=>by[r.cat]=(by[r.cat]||0)+1);
+  openModal('➕ Nouvelles cibles','<div class="notice '+(out.length?'good':'warn')+'"><strong>'+plural(res.lues,'fiche lue','fiches lues')+'</strong><br>'+plural(res.ajout,'nouvelle cible','nouvelles cibles')+(out.length?' : '+Object.entries(by).map(([k,n])=>(CAT_EMOJI[k]||'')+' '+n+' '+CAT_SHORT[k].toLowerCase()).join(' · '):'')
+   +(res.doublon?'<br>'+plural(res.doublon,'doublon ignoré','doublons ignorés')+' (déjà dans ta liste)':'')+(res.hors?'<br>'+res.hors+' hors de ton secteur, ignorée(s)':'')+(res.invalide?'<br>'+res.invalide+' illisible(s), ignorée(s)':'')+'</div>'
+   +(out.some(r=>r.v==='web')?'<p class="small muted">Les fiches venues de Google Maps sont marquées 🟠 « à vérifier » : elles n’ont pas encore été rapprochées du registre officiel (existence, opposition à la prospection).</p>':'')
+   +'<div class="actions">'+(out.length?'<button class="btn primary" data-act="cibles-apply">Ajouter à ma liste</button>':'')+'<button class="btn" data-act="close">Annuler</button></div>');
+  PENDING={cibles:out};
+}
+ACTIONS['cibles-apply']=()=>{
+  if(!PENDING||!PENDING.cibles||!ready()){toast('Saisie indisponible pour le moment.');return;}
+  const n=PENDING.cibles.length;save('imports','cibles-'+Date.now().toString(36),{kind:'cibles',date:TODAY,records:PENDING.cibles});
+  PENDING=null;closeModal();toast('➕ '+plural(n,'nouvelle cible ajoutée','nouvelles cibles ajoutées'));
+};
+ACTIONS['cibles-paste']=()=>{
+  const t=($('#cibles-text')||{}).value||'';
+  let a;try{a=JSON.parse(t.trim());}catch(e){toast('Texte illisible : colle tout le contenu, du [ au ].');return;}
+  if(a&&!Array.isArray(a)&&Array.isArray(a.cibles))a=a.cibles;
+  if(!Array.isArray(a)){toast('Ce texte ne contient pas une liste de cibles.');return;}
+  importCibles(a);
+};
+ACTIONS['cibles-del']=async()=>{
+  const ks=[...ST.imports].filter(([,c])=>c.kind==='cibles');if(!ks.length)return;
+  const n=ks.reduce((a,[,c])=>a+(c.records||[]).length,0);
+  if(await confirmBox('Retirer les '+n+' cibles ajoutées ? Tes comptes-rendus sur ces fiches restent enregistrés.','Retirer',true)){ks.forEach(([id])=>save('imports',id,null));toast('Cibles ajoutées retirées');}
+};
 
 /* Démarrage. */
 CAP.downloads={save({filename,data}){

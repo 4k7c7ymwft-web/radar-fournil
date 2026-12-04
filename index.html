@@ -358,7 +358,11 @@ const STATUS_ORDER=['nouveau','contacte','rdv','negociation','devis','client'];
 const ACT_TYPES={visite:'Visite',appel:'Appel',rdv:'Rendez-vous',email:'E-mail',note:'Note'};
 const PROD_ST={aproposer:'À proposer',presente:'Présenté',echantillon:'Échantillon laissé',commande:'Commandé',refus:'Refusé'};
 const DEVIS_ST={brouillon:'Brouillon',envoye:'Envoyé',accepte:'Accepté',refuse:'Refusé'};
-const CAT_SHORT={BP:'Boul.-pât.',BL:'Boulangerie',PAT:'Pâtisserie',CHO:'Chocolaterie'};
+const CAT_SHORT={BP:'Boul.-pât.',BL:'Boulangerie',PAT:'Pâtisserie',CHO:'Chocolaterie',IND:'Fabrique / labo',TRA:'Traiteur',RES:'Restaurant',SDT:'Salon de thé'};
+/* familles de cibles */
+const CAT_FAM={BP:'art',BL:'art',PAT:'art',CHO:'art',IND:'ind',TRA:'fs',RES:'fs',SDT:'fs'};
+const FAM_LABEL={art:'🥖 Artisans (boulangerie, pâtisserie, chocolat)',ind:'🏭 Fabriques et labos',fs:'🍽️ Traiteurs, restaurants, salons de thé'};
+const CAT_EMOJI={BP:'🥐',BL:'🥖',PAT:'🍰',CHO:'🍫',IND:'🏭',TRA:'🍽️',RES:'🍴',SDT:'☕'};
 const TIER_NAME={te:'Très élevé',el:'Élevé',mo:'Moyen',fa:'Faible'};
 const NET_T={integre:'réseau intégré',franchise:'franchise',local:'réseau local'};
 const VERIF={off:'Confirmé au registre',osm:'Vu sur la carte, à vérifier',ann:'Annuaire seul, à vérifier',gm:'Vu sur Google Maps · SIRET non trouvé',autre:'Autre activité déclarée',ferme:'Fermé au registre',manuel:'Ajout manuel'};
@@ -472,7 +476,7 @@ function mergedRecords(){
       const id=x.match&&map.has(x.match)?x.match:'i'+x.srt;
       if(map.has(id))map.set(id,applySirene(map.get(id),x,ch.date));
       else if(x.etat!=='F'&&x.n){
-        const r={id,n:x.n,com:x.com,pc:x.pc,cat:x.cat,acts:x.cat==='CHO'?['C']:x.cat==='PAT'?['P']:x.cat==='BP'?['B','P']:['B'],type:x.ens?'PDV':x.st?'REG':'SOC',src:[]};
+        const r={id,n:x.n,com:x.com,pc:x.pc,cat:x.cat,acts:x.cat==='CHO'?['C']:x.cat==='PAT'?['P']:x.cat==='BP'?['B','P']:['BL','IND'].includes(x.cat)?['B']:[],type:x.ens?'PDV':x.st?'REG':'SOC',src:[]};
         if(x.dir){r.dir=x.dir;r.dirk='sirene';}
         map.set(id,applySirene(r,x,ch.date));
       }
@@ -629,7 +633,7 @@ function exportXLSX(all,name){
 
 /* Scoring, opportunités et approche : fonctions pures, sans accès à la page. */
 const EFF_LABEL=['1 à 2','3 à 5','6 à 9','10 à 19','20 à 49','50 à 99','100 à 249','250 et plus'];
-const CAT_LABEL={BP:'Boulangerie-pâtisserie',BL:'Boulangerie',PAT:'Pâtisserie',CHO:'Chocolaterie'};
+const CAT_LABEL={BP:'Boulangerie-pâtisserie',BL:'Boulangerie',PAT:'Pâtisserie',CHO:'Chocolaterie',IND:'Fabrique de pain / labo',TRA:'Traiteur',RES:'Restaurant',SDT:'Salon de thé / pâtisserie-café'};
 const TIERS=[{k:'te',min:68,l:'Très élevé'},{k:'el',min:52,l:'Élevé'},{k:'mo',min:40,l:'Moyen'},{k:'fa',min:0,l:'Faible'}];
 const CRIT=[
  {k:'act',l:'Activité et affinité produits',max:20},
@@ -682,7 +686,7 @@ function computeScore(e,ctx){
   const add=(k,pts,why,known)=>{const c=CRIT.find(x=>x.k===k);parts.push({k,l:c.l,max:c.max,pts:Math.max(0,Math.min(c.max,Math.round(pts))),why,known:!!known});};
   const cur=now.getFullYear();
   /* activité */
-  add('act',{BP:20,PAT:18,CHO:16,BL:15}[e.cat]||12,CAT_LABEL[e.cat]+' : '+({BP:'panification, viennoiserie et pâtisserie, la plus large couverture de gammes.',PAT:'fort usage de fourrages, mixes, nappages, pralinés et chocolat.',CHO:'cible chocolat, pralinés et fruits secs.',BL:'cœur de gamme boulangerie (levains, graines, améliorants).'}[e.cat]||''),true);
+  add('act',{BP:20,PAT:18,CHO:16,BL:15,IND:20,TRA:16,SDT:14,RES:10}[e.cat]||12,CAT_LABEL[e.cat]+' : '+({BP:'panification, viennoiserie et pâtisserie, la plus large couverture de gammes.',PAT:'fort usage de fourrages, mixes, nappages, pralinés et chocolat.',CHO:'cible chocolat, pralinés et fruits secs.',BL:'cœur de gamme boulangerie (levains, graines, améliorants).',IND:'gros volumes : améliorants, levains, matières grasses, conservation.',TRA:'mignardises, feuilletés, fourrages, glaçages et chocolat.',SDT:'pâtisserie, viennoiserie et chocolat servis sur place.',RES:'desserts maison et pains spéciaux, volumes plus faibles.'}[e.cat]||''),true);
   /* effectif */
   const c=e.effc;
   if(c===null||c===undefined) add('eff',6,'Effectif non disponible : valeur neutre.',false);
@@ -792,6 +796,10 @@ function opportunities(e){
   if(e.cat==='BP'){put('mix',3,'Offre pâtisserie en boutique.');put('fou',4,'Tartes, snacking sucré, viennoiseries fourrées.');put('nap',3,'Finitions et crèmes.');put('pra',2,'Pâtisserie et spécialités lyonnaises.');put('cho',2,'Usage pâtisserie.');}
   if(e.cat==='PAT'){put('fou',5,'Cœur du métier pâtissier.');put('nap',4,'Finitions d’entremets et tartes.');put('mix',4,'Gain de temps sur les bases.');put('pra',4,'Entremets et petits gâteaux.');put('cho',4,'Entremets, décors, ganaches.');put('mat',2,'Feuilletages et pâtes.');}
   if(e.cat==='CHO'){put('cho',6,'Cœur du métier chocolatier.');put('pra',5,'Intérieurs et pralinés.');put('fou',2,'Fourrages et ganaches.');}
+  if(e.cat==='IND'){put('ame',6,'Production en volume : régularité et tenue des pâtes.');put('lev',5,'Levains pour le goût et le clean label.');put('con',5,'Durée de vie et fraîcheur des produits livrés.');put('mat',4,'Viennoiserie en volume.');put('gra',3,'Pains spéciaux et santé.');put('mix',3,'Gammes pâtisserie à forte cadence.');put('inn',2,'Développement produit avec la R&D.');}
+  if(e.cat==='TRA'){put('mix',5,'Bases pâtisserie pour mignardises et buffets.');put('fou',4,'Tartelettes, verrines, feuilletés garnis.');put('nap',4,'Glaçages et finitions de buffets.');put('mat',4,'Feuilletés et pièces cocktail.');put('cho',3,'Desserts et pièces chocolat.');put('pra',2,'Entremets et mignardises.');put('bri',2,'Pains de mie et brioches pour canapés.');}
+  if(e.cat==='RES'){put('cho',4,'Desserts à l’assiette et ganaches.');put('mix',4,'Desserts maison avec peu de temps en cuisine.');put('fou',3,'Tartes et desserts aux fruits.');put('nap',3,'Finitions et sauces dessert.');put('lev',2,'Pain maison ou pain spécial.');put('pra',2,'Desserts gourmands.');}
+  if(e.cat==='SDT'){put('mix',4,'Gâteaux de vitrine en petite équipe.');put('fou',4,'Tartes et viennoiseries garnies.');put('cho',4,'Boissons chocolat et pâtisserie.');put('mat',3,'Viennoiserie servie sur place.');put('nap',3,'Finitions de vitrine.');put('bri',3,'Brioches et goûter.');}
   if(/levain|tradition|nature/.test(names)&&isB) put('lev',2,'Nom évoquant le levain ou la tradition.');
   if(/\bbio\b|nature|céréale|graine/.test(names)){put('gra',3,'Nom évoquant le bio ou la nutrition.');}
   if(multi){put('con',3,'Plusieurs sites : fraîcheur et régularité.');put('inn',2,'Standardisation entre sites.');}
@@ -821,6 +829,10 @@ function approach(e,sc,opps){
   else if(young){angle='Accompagner le lancement';hook='« Vous venez de vous installer : je peux vous faire gagner du temps sur une ou deux recettes qui comptent pour votre vitrine. »';qs=['Quels produits voulez-vous réussir en priorité ?','Qui fabrique, et avec quel temps disponible ?','Vos fournisseurs sont-ils déjà arrêtés ?'];next='Proposer un essai au fournil sous 10 jours.';take='Échantillons '+(top[0]||'')+' et fiches recettes.';}
   else if(multi){angle='Régularité entre les sites';hook='« Avec plusieurs points de vente, comment gardez-vous la même qualité partout ? »';qs=['Où la fabrication est-elle faite : labo central ou chaque boutique ?','Quels produits posent un problème de régularité ou de fraîcheur ?','Qui décide des achats ?'];next='Fixer un rendez-vous avec le décideur et le chef de production.';take='Proposition d’essai sur un produit à volume.';}
   else if(e.cat==='CHO'){angle='Dégustation chocolat et pralinés';hook='« Je vous propose une dégustation à l’aveugle de nos couvertures et pralinés, en 20 minutes. »';qs=['Quelles couvertures utilisez-vous et pour quels usages ?','L’origine et la traçabilité du cacao comptent-elles pour vos clients ?','Quelles nouveautés préparez-vous pour la prochaine saison ?'];next='Dégustation avec le chef chocolatier.';take='Pastilles Belcolade Origins / Cacao-Trace, pralinés PatisFrance.';}
+  else if(e.cat==='IND'){angle='Partenaire de production et R&D';hook='« Sur quel produit de votre gamme aimeriez-vous gagner en régularité, en durée de vie ou en goût ? »';qs=['Quels volumes produisez-vous par jour, et pour quels clients (GMS, restauration, boutiques) ?','Qui décide des achats : production, qualité ou achats centraux ?','Avez-vous des projets de nouveaux produits ou de clean label ?'];next='Rendez-vous avec le responsable production ou R&D, puis essai en ligne de production.';take='Fiches techniques améliorants, levains et solutions de conservation.';}
+  else if(e.cat==='TRA'){angle='Gain de temps sur les buffets et mignardises';hook='« Sur vos buffets, quelles pièces vous prennent le plus de temps en préparation ? »';qs=['Quels événements faites-vous le plus (mariages, entreprises, cocktails) ?','Faites-vous votre pâtisserie et vos feuilletés vous-même ?','Quels desserts aimeriez-vous ajouter à votre carte ?'];next='Dégustation de mignardises réalisées avec nos bases.';take='Mixes, fourrages et chocolat en format pièces cocktail.';}
+  else if(e.cat==='RES'){angle='Desserts maison sans y passer des heures';hook='« Vos desserts sont-ils faits maison ? Je peux vous faire gagner du temps sans perdre le fait-maison. »';qs=['Combien de couverts par jour, et combien de desserts à la carte ?','Qui fait les desserts, et avec quel temps ?','Faites-vous votre pain ou l’achetez-vous ?'];next='Laisser un échantillon de base dessert ou de chocolat et repasser avec le chef.';take='Mix pour fondant ou cheesecake, chocolat de couverture.';}
+  else if(e.cat==='SDT'){angle='Une vitrine gourmande avec une petite équipe';hook='« Quel gâteau de votre vitrine part le plus vite, et lequel vous prend le plus de temps ? »';qs=['Faites-vous tout sur place ou achetez-vous une partie ?','Quelles boissons au chocolat proposez-vous ?','Qui décide des achats ?'];next='Essai d’une base gâteau ou d’un fourrage sur un produit de vitrine.';take='Mixes cake et cheesecake, chocolat, fourrages.';}
   else if(e.cat==='PAT'){angle='Signature et gain de temps en pâtisserie';hook='« Sur quel dessert aimeriez-vous gagner du temps sans toucher à votre signature ? »';qs=['Quels sont vos trois meilleurs vendeurs ?','Quelles préparations vous prennent le plus de temps ?','Quels fruits et pralinés achetez-vous aujourd’hui ?'];next='Essai d’un fourrage ou d’un praliné sur une recette existante.';take='Topfil, praliné, recette de saison.';}
   else{angle=e.effc>=3?'Productivité et régularité du fournil':'Différencier la vitrine';hook=e.effc>=3?'« Avec une équipe comme la vôtre, quels produits vous coûtent le plus de temps ou de pertes ? »':'« Quel pain ou quelle viennoiserie pourrait faire revenir vos clients plus souvent ? »';qs=['Quels pains et viennoiseries tirent vos ventes ?','Travaillez-vous votre propre levain ?','Qu’aimeriez-vous améliorer : goût, conservation, temps de fabrication ?'];next='Laisser un échantillon et revenir recueillir l’avis.';take='Échantillons '+top.slice(0,2).join(' et ')+'.';}
   const goal=sc.tier.k==='te'||sc.tier.k==='el'?'Rencontrer le décideur et obtenir un essai.':sc.tier.k==='mo'?'Qualifier : effectif, volumes, fournisseurs, décideur.':'Passage rapide de qualification, lors d’une tournée voisine.';
@@ -1060,11 +1072,12 @@ ACTIONS['export-menu']=()=>openModal('Exporter la base','<p>'+plural(exportBase(
 ACTIONS['export-all']=el=>{const l=exportBase();closeModal();el.dataset.fmt==='xlsx'?exportXLSX(l,'radar-fournil-base'):exportCSV(l,'radar-fournil-base');};
 
 /* Recherche, filtres, liste, sélection, exports et ajout manuel. */
-const DEF_F={q:'',cat:'',com:'',tier:'',status:'',eff:'',ca:'',cre:'',type:'',tel:'',net:'',proc:'',zone:'',verif:'',dispo:'',sort:'score',dir:-1,page:0};
+const DEF_F={q:'',fam:'',cat:'',com:'',tier:'',status:'',eff:'',ca:'',cre:'',type:'',tel:'',net:'',proc:'',zone:'',verif:'',dispo:'',sort:'score',dir:-1,page:0};
 let F=Object.assign({},DEF_F,store.get('filters')||{},{page:0});
 const SEL=new Set();
 function setFilters(o){F=Object.assign({},DEF_F,o);store.set('filters',F);}
 const FILTERS=[
+ ['fam','Type de cible',()=>[['','Toutes les cibles'],...Object.entries(FAM_LABEL)]],
  ['cat','Activité',()=>[['','Toutes'],...Object.entries(CAT_LABEL)]],
  ['verif','Vérification',()=>[['','Tout sauf fermés'],['off','Confirmé au registre'],['check','Tout ce qui est à vérifier'],['osm','Vu sur la carte seulement'],['ann','Annuaire seul'],['gm','Google Maps seul (SIRET non trouvé)'],['autre','Autre activité déclarée'],['ferme','Fermés'],['all','Tout, fermés compris']]],
  ['dispo','Prospection',()=>[['','Tous'],['ok','Prospectables'],['no','Sous opposition']]],
@@ -1088,6 +1101,7 @@ function matches(e,f){
   if(f.dispo==='ok'&&e.noProspect)return false;
   if(f.dispo==='no'&&!e.locked)return false;
   if(f.tier&&e.locked)return false;
+  if(f.fam&&CAT_FAM[e.cat]!==f.fam)return false;
   if(f.cat&&e.cat!==f.cat)return false;
   if(f.com&&e.com!==f.com)return false;
   if(f.tier&&(f.tier==='hi'?!(e.tier==='te'||e.tier==='el'):e.tier!==f.tier))return false;
@@ -1168,7 +1182,7 @@ ACTIONS['new-prospect']=()=>{
    +'<label>Commune *<input name="com" required list="coms" maxlength="60"><datalist id="coms">'+communes().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist></label>'
    +field('Code postal','pc','','inputmode="numeric" maxlength="5"')+field('Adresse (n° et rue)','st','','maxlength="120"')+field('Téléphone','tel','','inputmode="tel" maxlength="20"')+field('Site internet','web','','maxlength="160"')+field('SIREN','sir','','inputmode="numeric" maxlength="14"')+field('Dirigeant','dir','','maxlength="80"')+field('Date d’ouverture','cre','','type="date"')+submitRow('Ajouter')+'</form>',v=>{
     const com=v.com.trim(),same=data().list.find(e=>e.com===com);
-    const id='m'+newId(),r={id,n:v.n.trim(),cat:v.cat,com,pc:v.pc.trim()||(same?same.pc:''),type:'PDV',acts:v.cat==='CHO'?['C']:v.cat==='PAT'?['P']:v.cat==='BP'?['B','P']:['B']};
+    const id='m'+newId(),r={id,n:v.n.trim(),cat:v.cat,com,pc:v.pc.trim()||(same?same.pc:''),type:'PDV',acts:v.cat==='CHO'?['C']:v.cat==='PAT'?['P']:v.cat==='BP'?['B','P']:['BL','IND'].includes(v.cat)?['B']:[]};
     const sir=v.sir.replace(/\D/g,'');
     if(sir.length===14){r.srt=sir;r.sir=sir.slice(0,9);}else if(sir.length===9)r.sir=sir;
     for(const k of ['st','tel','web','dir','cre'])if(v[k].trim()){r[k]=v[k].trim();r[k+'k']='manuel';}
@@ -1193,7 +1207,7 @@ VIEWS.fiche=(v,id,fresh)=>{
   let h=banner()+'<a href="#prospects" class="small" style="font-weight:700;text-decoration:none">← Prospects</a>'
    +'<div class="fiche-top"><div class="fiche-head"><div class="ring"><svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="'+(e.locked?'Fiche non notée':'Score '+e.score+' sur 100')+'"><circle cx="42" cy="42" r="35" fill="none" stroke="var(--surface-2)" stroke-width="9"/><circle cx="42" cy="42" r="35" fill="none" stroke="'+FEU_COL[e.feu.k]+'" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(220*pct).toFixed(1)+' 220" transform="rotate(-90 42 42)"/></svg><b>'+(e.locked?'—':e.score)+'</b></div>'
    +'<div class="grow"><h1>'+esc(e.n)+'</h1>'+((e.alt||[]).length?'<div class="small muted">Aussi : '+esc(e.alt.join(' · '))+'</div>':'')
-   +'<div class="small muted" style="margin-top:3px">'+({BP:'🥐',BL:'🥖',PAT:'🍰',CHO:'🍫'}[e.cat]||'🥖')+' '+esc(CAT_LABEL[e.cat]+' · '+e.com)+'</div>'
+   +'<div class="small muted" style="margin-top:3px">'+(CAT_EMOJI[e.cat]||'🥖')+' '+esc(CAT_LABEL[e.cat]+' · '+e.com)+'</div>'
    +(dist!==null?'<div class="small muted">📍 à '+distTxt(dist)+' · '+travelTxt(dist)+'</div>':'')
    +'<div class="chips" style="margin-top:8px">'+stateChips(e)+hoursChip(e)+(e.locked?'':chip('Potentiel '+TIER_NAME[e.tier].toLowerCase(),'acc'))+(e.v==='off'&&!e.ferme?chip('Registre ✓','good'):'')+'</div></div></div>'
    +'<div class="bigacts">'
@@ -1735,6 +1749,8 @@ const title=s=>String(s||'').toLowerCase().replace(/(^|[\s\-'’(])([a-zà-ÿ])/
 const TRANCHES={'00':'Aucun salarié','01':'1 à 2 salariés','02':'3 à 5 salariés','03':'6 à 9 salariés','11':'10 à 19 salariés','12':'20 à 49 salariés','21':'50 à 99 salariés','22':'100 à 199 salariés','31':'200 à 249 salariés','32':'250 salariés et plus','41':'250 salariés et plus','42':'250 salariés et plus','51':'250 salariés et plus','52':'250 salariés et plus','53':'250 salariés et plus'};
 const formeJ=c=>!c?'':/^10/.test(c)?'EI':/^54/.test(c)?'SARL':/^57/.test(c)?'SAS':/^5[56]/.test(c)?'SA':/^52/.test(c)?'SNC':'Catégorie '+c;
 function catFrom(code,name){
+  if(code==='1071A')return 'IND';if(code==='5621Z')return 'TRA';
+  if(/^56(10[AC]|30Z)$/.test(code)){const t=norm(name);if(/salon de the|tea|coffee|cafe patiss|patisserie|cupcake|brunch/.test(t))return 'SDT';return code==='5610A'?'RES':null;} /* 56.10C = restauration rapide : seulement les salons de thé */
   const n=norm(name);if(code==='1082Z'||/chocolat|cacao/.test(n))return 'CHO';
   const b=/boulang|pain|fournil|banette/.test(n),p=/patiss|gateau/.test(n);
   if(code==='1071D')return b?'BP':'PAT';
@@ -1766,7 +1782,8 @@ async function runSirene(over){
   try{
     res=await readCsv(SIRFILE,h=>{idx=colIndex(h,SIR_COLS,over);if(['siret','naf','cp','com'].some(k=>idx[k]<0)){mapping(h,idx);return false;}},r=>{
       read++;const g=k=>{const i=idx[k];const v=i>=0?(r[i]||'').trim():'';return v==='[ND]'?'':v;};
-      const code=g('naf').replace(/[^0-9a-z]/gi,'').toUpperCase();if(!/^(1071[ABCDH]|1082Z|4724[ZY])$/.test(code))return;
+      const code=g('naf').replace(/[^0-9a-z]/gi,'').toUpperCase();if(!/^(1071[ABCDH]|1082Z|4724[ZY]|5621Z|5610[AC]|5630Z)$/.test(code))return;
+      if(/^56(10|30)/.test(code)&&!/^(0[2-9]|[1-5]\d)$/.test(g('eff')))return; /* restaurants et cafés : 3 salariés et plus seulement */
       const cp=g('cp'),com=sectorCom(cp,g('com'),coms);if(!com)return;
       const srt=g('siret').replace(/\D/g,'');if(srt.length!==14)return;
       const etat=/^f/i.test(g('etat'))?'F':'A';
@@ -1775,7 +1792,8 @@ async function runSirene(over){
       const ens=title(g('ens')||g('usu')),n=ens||legal||person;
       const st=g('adr')&&idx.voie<0?title(g('adr')):[g('num'),VOIES[g('typ').toUpperCase()]||title(g('typ')),title(g('voie'))].filter(Boolean).join(' ');
       const t=TRANCHES[g('eff')],y=g('effY');
-      rows.push({srt,n,ens,legal:legal||person,com,pc:cp,st,naf:g('naf'),cat:catFrom(code,n+' '+legal),cre:/^\d{4}-\d{2}-\d{2}/.test(g('cre'))?g('cre').slice(0,10):'',eff:t?t+(y?' ('+y+')':''):'',fj:formeJ(g('fj')),etat});
+      const cat=catFrom(code,n+' '+legal);if(!cat)return;
+      rows.push({srt,n,ens,legal:legal||person,com,pc:cp,st,naf:g('naf'),cat,cre:/^\d{4}-\d{2}-\d{2}/.test(g('cre'))?g('cre').slice(0,10):'',eff:t?t+(y?' ('+y+')':''):'',fj:formeJ(g('fj')),etat});
     },p=>{const b=$('#imp-out progress');if(b)b.value=p;});
   }catch(e){out.innerHTML='<div class="notice crit">Lecture impossible : '+esc(e.message)+'</div>';return;}
   if(res.stopped)return;
@@ -1863,7 +1881,7 @@ CHANGES['bod-file']=async el=>{
     let k=/collective/.test(f)?'procedure':/vente|cession/.test(f)?'cession':/radiation/.test(f)?'radiation':/immatriculation|creation/.test(f)?'creation':/modification/.test(f)?(/administration|dirigeant|gerant|president/.test(norm(g('mod')))?'dirigeant':'modification'):null;
     if(!k)return;
     const text=norm(g('etab')+' '+g('acte')+' '+g('nom'));
-    const local=cps.has(g('cp'))&&/boulang|patisser|chocolat|viennoiser/.test(text)&&(k==='creation'||k==='cession');
+    const local=cps.has(g('cp'))&&/boulang|patisser|chocolat|viennoiser|traiteur|restaur|salon de the|fabrication de pain/.test(text)&&(k==='creation'||k==='cession');
     if(!hit&&!hitOld&&!local)return;
     const sir=hit||own[0]||hitOld||'',pid=((bySir.get(hit||hitOld)||[])[0]||{}).id;
     const act=jval(g('etab'),/"activite"\s*:\s*"([^"]{0,140})/);

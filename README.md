@@ -22,6 +22,9 @@ Appli web installable : une fois ouverte et installée, elle marche **sans inter
 - 🏆 Mes visites : calendrier du mois (visites par jour), série de jours d'affilée, objectif de la semaine, badges, et la liste de tous les établissements visités avec recherche et filtres.
 - 📅 Tournée et relances dans l'agenda du téléphone (fichier .ics avec alarmes) : ce sont les notifications qui marchent même appli fermée.
 
+## Nouvelles cibles (v2.1)
+L'appli gère 4 types de cibles en plus des artisans : 🏭 fabriques et labos (IND, NAF 10.71A), 🍽️ traiteurs (TRA, 56.21Z), 🍴 restaurants (RES, 56.10A, 3 salariés et plus) et ☕ salons de thé (SDT). Chacun a son score, ses offres Puratos et son angle d'approche, et se filtre avec « Type de cible ». Les données de ces cibles s'ajoutent par un nouveau fichier `radar-fournil-donnees.json`, chargé dans Plus › Données › Mettre à jour la liste des prospects.
+
 ## Mise en ligne (une seule fois, gratuit)
 L'appli doit être servie en HTTPS pour pouvoir s'installer et utiliser le GPS. Avec GitHub Pages :
 1. Crée un compte sur github.com, puis un nouveau dépôt (par exemple `radar-fournil`).

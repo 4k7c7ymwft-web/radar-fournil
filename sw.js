@@ -1,5 +1,5 @@
 /* Radar Fournil : fonctionnement hors ligne. Les fichiers de l'appli sont gardés dans le téléphone. */
-const VERSION='rf-v1.0.2';
+const VERSION='rf-v2.0.0';
 const CORE=['./','index.html','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png',
   'fonts/pjs-400.woff2','fonts/pjs-500.woff2','fonts/pjs-600.woff2','fonts/pjs-700.woff2','fonts/pjs-800.woff2','vendor/xlsx.full.min.js'];
 const OPTIONAL=['data/carte.json','data/prospects.json'];

@@ -268,6 +268,26 @@ progress{width:100%;accent-color:var(--accent)}
 .offline-pill{display:inline-flex;align-items:center;gap:6px;font-size:.76rem;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--good-soft);color:var(--good-fg)}
 .offline-pill i{width:7px;height:7px;border-radius:50%;background:var(--good)}
 
+/* v2 */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal .wd{text-align:center;font-size:.72rem;font-weight:800;color:var(--muted)}
+.cal .d{position:relative;aspect-ratio:1;border:0;border-radius:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font:inherit;padding:0;color:var(--fg)}
+.cal .dn{font-size:.72rem;font-weight:600;opacity:.75}.cal .dc{font-size:1rem;font-weight:800;line-height:1}
+.l0{background:var(--surface-2)}.l1{background:#DCFCE7}.l2{background:#86EFAC}.l3{background:#22C55E;color:#fff!important}.l4{background:#15803D;color:#fff!important}
+.cal .d.fut{opacity:.4}.cal .d.today{box-shadow:inset 0 0 0 2px var(--accent)}.cal .d.sel{outline:3px solid var(--fg);outline-offset:1px}
+.legend i.lg{border-radius:4px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.badge-c{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:12px 8px;border-radius:16px;background:var(--surface-2);font-size:.76rem;font-weight:700;color:var(--muted)}
+.badge-c .e{font-size:1.7rem}.badge-c.on{background:var(--warn-soft);color:var(--warn-fg)}
+.vprompt{position:fixed;left:max(14px,env(safe-area-inset-left,0px));right:max(14px,env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:35;background:#0F172A;color:#fff;border-radius:22px;padding:14px 16px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;gap:8px;max-width:560px;margin:0 auto}
+.vprompt .t{font-weight:700}.vprompt .btn:not(.go){background:rgba(255,255,255,.14);color:#fff}
+@media (min-width:721px){.vprompt{bottom:24px;left:auto;right:24px;width:420px}}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.photos button{position:relative;border:0;padding:0;border-radius:14px;overflow:hidden;aspect-ratio:1;background:var(--surface-2);cursor:pointer}
+.photos img{width:100%;height:100%;object-fit:cover;display:block}
+.photos span{position:absolute;left:6px;bottom:6px;font-size:.7rem;font-weight:700;background:rgba(15,23,42,.65);color:#fff;border-radius:8px;padding:1px 6px}
+.prog{height:10px;border-radius:5px;background:var(--accent-soft);overflow:hidden}.prog i{display:block;height:100%;background:var(--good);border-radius:5px}
+.route-card{border:2px solid var(--accent-soft)}
 @media (max-width:900px){
  .grid2,.mapgrid{grid-template-columns:minmax(0,1fr)}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -312,6 +332,7 @@ progress{width:100%;accent-color:var(--accent)}
 </div>
 <nav class="tabbar" id="tabbar" aria-label="Navigation principale"></nav>
 <div id="overlay"></div>
+<div id="vprompt"></div>
 <div id="toast" aria-live="polite"></div>
 <script src="vendor/xlsx.full.min.js" defer></script>
 <script>
@@ -347,7 +368,7 @@ const DEF_COEUR=['Lyon 3e','Lyon 6e','Lyon 7e','Lyon 8e','Villeurbanne','Vaulx-e
 const BASE={meta:null,urls:[],records:[],carte:null,needImport:false,error:null};
 /* Stockage local de l'appareil (IndexedDB) : rien ne quitte le téléphone. */
 const IDB={db:null,
-  open(){return new Promise((res,rej)=>{if(!window.indexedDB){rej(new Error('IndexedDB indisponible'));return;}const r=indexedDB.open('radar-fournil',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');};r.onsuccess=()=>{this.db=r.result;res(r.result);};r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('base bloquée'));});},
+  open(){return new Promise((res,rej)=>{if(!window.indexedDB){rej(new Error('IndexedDB indisponible'));return;}const r=indexedDB.open('radar-fournil',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('photos'))d.createObjectStore('photos');};r.onsuccess=()=>{this.db=r.result;res(r.result);};r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('base bloquée'));});},
   all(){return new Promise((res,rej)=>{const out=[],q=this.db.transaction('kv','readonly').objectStore('kv').openCursor();q.onsuccess=()=>{const c=q.result;if(c){out.push([c.key,c.value]);c.continue();}else res(out);};q.onerror=()=>rej(q.error);});},
   get(k){return new Promise((res,rej)=>{const q=this.db.transaction('kv','readonly').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});},
   put(k,v){return new Promise((res,rej)=>{const t=this.db.transaction('kv','readwrite'),s=t.objectStore('kv');v===null?s.delete(k):s.put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('abandon'));});}
@@ -907,8 +928,8 @@ ACTIONS.retry=()=>retryFailed();
 CHANGES['bundle-file']=el=>{const f=el.files[0];el.value='';if(f)importBundle(f);};
 
 /* ---------- navigation ---------- */
-const NAV=[['tableau','🏠 Accueil'],['prospects','📋 Prospects'],['proche','📍 Autour de moi'],['carte','🗺️ Carte'],['tournees','🚗 Tournées'],['agenda','📅 Agenda'],['veille','📰 Veille'],['donnees','⚙️ Données et réglages']];
-function parseHash(){const h=location.hash.slice(1);if(h.startsWith('p-'))return {name:'fiche',arg:h.slice(2)};return {name:NAV.some(n=>n[0]===h)?h:'tableau',arg:null};}
+const NAV=[['tableau','🏠 Accueil'],['prospects','📋 Prospects'],['proche','📍 Autour de moi'],['carte','🗺️ Carte'],['tournees','🚗 Tournées'],['agenda','📅 Agenda'],['visites','🏆 Mes visites'],['veille','📰 Veille'],['donnees','⚙️ Données et réglages']];
+function parseHash(){const h=location.hash.slice(1);if(h.startsWith('p-'))return {name:'fiche',arg:h.slice(2)};return {name:NAV.some(n=>n[0]===h)||h==='route'?h:'tableau',arg:null};}
 function go(h){if(location.hash==='#'+h)render();else location.hash=h;}
 ACTIONS.go=el=>{closeModal();go(el.dataset.to);};
 function syncText(){
@@ -920,7 +941,7 @@ function syncText(){
 function syncStatus(){const s=$('#sync');if(s)s.textContent=syncText();}
 function newEventsCount(){const v=meta('veille')||{};return (v.events||[]).filter(e=>!v.seen||e.added>v.seen).length;}
 function renderShell(){
-  const cur=VIEW.name==='fiche'?'prospects':VIEW.name;
+  const cur=VIEW.name==='fiche'?'prospects':VIEW.name==='route'?'tournees':VIEW.name;
   const late=BASE.meta?nextItems().filter(i=>i.date<TODAY).length:0, ev=newEventsCount();
   const b=k=>k==='agenda'&&late?'<span class="badge alert">'+late+'</span>':k==='veille'&&ev?'<span class="badge">'+ev+'</span>':k==='prospects'&&BASE.meta?'<span class="badge">'+data().list.length+'</span>':'';
   $('#rail').innerHTML='<div class="brand">🥖 Radar <b>Fournil</b></div><div class="brand-sub">Prospection · Lyon, Est lyonnais, Ain</div><nav class="nav" aria-label="Navigation">'+NAV.map(([k,l])=>'<a href="#'+k+'"'+(cur===k?' aria-current="page"':'')+'><span>'+l+'</span>'+b(k)+'</a>').join('')+'</nav><div class="sync" id="sync">'+esc(syncText())+'</div>';
@@ -928,7 +949,7 @@ function renderShell(){
   const inMore=['carte','tournees','veille','donnees'].includes(cur);
   $('#tabbar').innerHTML=tabs.map(([k,l,i])=>'<a href="#'+k+'" aria-label="'+(k==='proche'?'Autour de moi':l)+'"'+(cur===k?' aria-current="page"':'')+'>'+icon(i)+'<span>'+l+'</span>'+(k==='agenda'&&late?'<span class="dot">'+late+'</span>':'')+'</a>').join('')+'<a href="#donnees" data-act="more"'+(inMore?' aria-current="page"':'')+'>'+icon('more')+'<span>Plus</span></a>';
 }
-ACTIONS.more=()=>openModal('Plus','<div class="stack"><button class="btn" data-act="go" data-to="carte">🗺️ Carte du secteur</button><button class="btn" data-act="go" data-to="tournees">🚗 Tournées</button><button class="btn" data-act="go" data-to="veille">📰 Veille entreprises</button><button class="btn" data-act="go" data-to="donnees">⚙️ Données, sauvegarde et réglages</button></div><p class="small muted">'+esc(syncText())+'</p>');
+ACTIONS.more=()=>openModal('Plus','<div class="stack"><button class="btn" data-act="go" data-to="carte">🗺️ Carte du secteur</button><button class="btn" data-act="go" data-to="tournees">🚗 Tournées</button><button class="btn" data-act="go" data-to="visites">🏆 Mes visites et défi</button><button class="btn" data-act="go" data-to="veille">📰 Veille entreprises</button><button class="btn" data-act="go" data-to="donnees">⚙️ Données, sauvegarde et réglages</button></div><p class="small muted">'+esc(syncText())+'</p>');
 
 function render(){
   const {name,arg}=parseHash(),fresh=name!==VIEW.name||arg!==VIEW.arg;
@@ -941,6 +962,7 @@ function render(){
   const y=window.scrollY;
   RENDERING=true;
   try{VIEWS[name](v,arg,fresh);}finally{RENDERING=false;}
+  hydratePhotos(v);
   if(fresh)window.scrollTo(0,0);else window.scrollTo(0,y);
 }
 function scheduleRender(){
@@ -1173,7 +1195,7 @@ VIEWS.fiche=(v,id,fresh)=>{
    +'<div class="grow"><h1>'+esc(e.n)+'</h1>'+((e.alt||[]).length?'<div class="small muted">Aussi : '+esc(e.alt.join(' · '))+'</div>':'')
    +'<div class="small muted" style="margin-top:3px">'+({BP:'🥐',BL:'🥖',PAT:'🍰',CHO:'🍫'}[e.cat]||'🥖')+' '+esc(CAT_LABEL[e.cat]+' · '+e.com)+'</div>'
    +(dist!==null?'<div class="small muted">📍 à '+distTxt(dist)+' · '+travelTxt(dist)+'</div>':'')
-   +'<div class="chips" style="margin-top:8px">'+stateChips(e)+(e.locked?'':chip('Potentiel '+TIER_NAME[e.tier].toLowerCase(),'acc'))+(e.v==='off'&&!e.ferme?chip('Registre ✓','good'):'')+'</div></div></div>'
+   +'<div class="chips" style="margin-top:8px">'+stateChips(e)+hoursChip(e)+(e.locked?'':chip('Potentiel '+TIER_NAME[e.tier].toLowerCase(),'acc'))+(e.v==='off'&&!e.ferme?chip('Registre ✓','good'):'')+'</div></div></div>'
    +'<div class="bigacts">'
    +(e.tel?'<a class="bigact" href="'+esc(telHref(e.tel))+'"><span class="e">📞</span>Appeler</a>':off('📞','Pas de tél.'))
    +((e.st||e.geo)&&!e.locked?'<a class="bigact" href="'+esc(itineraryUrl(e))+'" target="_blank" rel="noopener noreferrer"><span class="e">🧭</span>Itinéraire</a>':off('🧭','Itinéraire'))
@@ -1182,7 +1204,7 @@ VIEWS.fiche=(v,id,fresh)=>{
    +(e.locked?'':'<div class="stack" style="gap:6px"><div class="sec-title"><span class="small muted" style="font-weight:700">'+(si>=0?'Étape '+(si+1)+' sur '+STATUS_ORDER.length:'Hors pipeline')+'</span><span class="small" style="font-weight:800">'+esc(STATUS[e.statut])+'</span></div><div class="steps">'+STATUS_ORDER.map((k,i)=>'<i'+(si>=i?' class="on"':'')+'></i>').join('')+'</div></div>')
    +'<div class="actions">'+(e.tel?'<button class="btn sm ghost" data-act="copy" data-v="'+esc(e.tel)+'">Copier le n°</button>':'')
    +(e.statut!=='client'?'<button class="btn sm ghost" data-act="to-client"'+dis+'>⭐ Passer client</button>':'<span class="chip good">⭐ Client depuis le '+frDate(e.f.clientDepuis)+'</span>')
-   +(e.f.next&&e.f.next.date?'<button class="btn sm ghost" data-act="ics">⏰ Rappel dans l’agenda</button>':'')+'</div></div>';
+   +(e.f.next&&e.f.next.date?'<button class="btn sm ghost" data-act="ics">⏰ Rappel dans l’agenda</button>':'')+(e.locked?'':'<button class="btn sm ghost" data-act="claude-prep">📋 Préparer la visite avec Claude</button>')+'</div></div>';
   if(e.op)h+='<div class="notice '+(e.locked?'crit':'warn')+'"><strong>Opposition à la prospection.</strong> Le registre SIRENE indique que cette entreprise s’oppose à la réutilisation de ses données pour la prospection commerciale (art. R.123-320 du Code de commerce). '+(e.locked?'La fiche reste visible pour que le secteur soit complet, mais elle est exclue des suggestions, tournées et exports, et ses coordonnées ne sont pas reprises. Si c’est déjà un de vos clients, passez-la en « Client ».':'Fiche suivie comme client : n’utilisez que les informations de votre relation commerciale.')+'</div>';
   if(e.blocked&&!(e.locked&&!e.ferme&&!(e.proc&&e.proc.c==='LJ')))h+='<div class="notice crit"><strong>'+esc(e.sc.block)+'</strong></div>';
   if(!e.ferme&&e.v==='gm')h+='<div class="notice warn">Repéré sur Google Maps, mais introuvable au registre officiel : SIRET non trouvé. Seuls le nom et l’adresse sont repris. Vérifiez sur place.</div>';
@@ -1207,7 +1229,7 @@ function nextPanel(e,dis){
 }
 function actList(e,list,edit){
   if(!list.length)return '<p class="muted">Aucun échange noté.</p>';
-  return '<div class="rows">'+list.map(a=>'<div class="row" style="align-items:flex-start">'+(a.ressenti&&RESSENTI[a.ressenti]?'<span style="font-size:1.3rem" title="'+esc(RESSENTI[a.ressenti][1])+'">'+RESSENTI[a.ressenti][0]+'</span>':'')+chip(ACT_TYPES[a.type],a.done?'':'warn')+'<div class="grow"><div><strong class="num">'+frDate(a.date)+(a.time?' · '+esc(a.time):'')+'</strong>'+(a.done?'':' <span class="small muted">(prévu)</span>')+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(a.text||'')+'</div>'+(a.result?'<div class="sub">'+(a.ressenti?'Présenté / laissé : ':'Résultat : ')+esc(a.result)+'</div>':'')+(a.revisite===false?'<div class="sub">✋ Pas à revisiter pour l’instant</div>':'')+'</div>'+(edit?'<button class="btn sm ghost" data-act="log" data-aid="'+a.id+'">Modifier</button>':'')+'</div>').join('')+'</div>';
+  return '<div class="rows">'+list.map(a=>'<div class="row" style="align-items:flex-start">'+(a.ressenti&&RESSENTI[a.ressenti]?'<span style="font-size:1.3rem" title="'+esc(RESSENTI[a.ressenti][1])+'">'+RESSENTI[a.ressenti][0]+'</span>':'')+chip(ACT_TYPES[a.type],a.done?'':'warn')+'<div class="grow"><div><strong class="num">'+frDate(a.date)+(a.time?' · '+esc(a.time):'')+'</strong>'+(a.done?'':' <span class="small muted">(prévu)</span>')+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(a.text||'')+'</div>'+(a.result?'<div class="sub">'+(a.ressenti?'Présenté / laissé : ':'Résultat : ')+esc(a.result)+'</div>':'')+(a.revisite===false?'<div class="sub">✋ Pas à revisiter pour l’instant</div>':'')+(a.sample?'<div class="sub">🧪 Échantillon'+(a.sampleWhat?' : '+esc(a.sampleWhat):'')+(a.sampleBack?' · avis '+(a.sampleAvis&&RESSENTI[a.sampleAvis]?RESSENTI[a.sampleAvis][0]:'reçu')+' le '+frDate(a.sampleBack):' · avis à récupérer')+'</div>':'')+(a.done&&(a.type==='visite'||a.type==='rdv')?'<button class="btn sm ghost" style="margin-top:4px" data-act="share-cr" data-id="'+esc(e.id)+'" data-aid="'+a.id+'">📤 Partager</button>':'')+'</div>'+(edit?'<button class="btn sm ghost" data-act="log" data-aid="'+a.id+'">Modifier</button>':'')+'</div>').join('')+'</div>';
 }
 const sortedActs=f=>(f.act||[]).slice().sort((a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||'')));
 function relatedPanel(e){
@@ -1227,6 +1249,7 @@ function tabApercu(e,opps,ap,dis){
   if(!e.locked)h+='<section class="panel"><h2>À proposer en priorité</h2>'+opps.list.slice(0,3).map(o=>'<div class="opp"><div class="top"><strong>'+esc(o.l)+'</strong>'+chip(o.prio,o.prio==='Prioritaire'?'acc':'')+'</div><div class="small muted">'+esc(o.p)+'</div></div>').join('')+'</section>';
   const acts=sortedActs(e.f).slice(0,3);
   h+='<section class="panel"><h2>🗒️ Derniers échanges</h2>'+actList(e,acts,false)+'<div class="actions">'+(e.locked?'':'<button class="btn sm primary" data-act="cr"'+dis+'>✍️ Compte-rendu de visite</button>')+'<button class="btn sm" data-act="log" data-t="appel"'+dis+'>📞 Noter un appel</button><button class="btn sm" data-act="log" data-t="note"'+dis+'>Ajouter une note</button></div></section>';
+  h+=photosPanel(e,dis);
   h+=relatedPanel(e);
   return h+'</div>';
 }
@@ -1542,12 +1565,12 @@ VIEWS.tournees=v=>{
   if(!ready()&&TOUR.stops.some(id=>!P(id))){v.innerHTML=banner()+head('Tournées','')+'<div class="panel empty">Chargement de vos saisies…</div>';return;}
   TOUR.stops=TOUR.stops.filter(id=>P(id));
   const cfg=settings(),saved=((meta('tours')||{}).list||[]),n=TOUR.stops.length,exact=TOUR.stops.filter(id=>P(id).geo).length,precise=n>0&&exact===n;
-  let h=banner()+head('Tournées','Composez une liste d’arrêts, optimisez l’ordre, puis ouvrez le guidage.','<button class="btn primary" data-act="suggest">Proposer une tournée</button>'+(n?'<button class="btn" data-act="tour-clear">Vider</button>':''));
+  let h=banner()+head('Tournées','Composez une liste d’arrêts, optimisez l’ordre, puis ouvrez le guidage.',(n?'<button class="btn go" data-act="route-start">▶️ Démarrer la tournée</button><button class="btn" data-act="tour-ics">📅 Dans mon agenda</button>':'')+'<button class="btn'+(n?'':' primary')+'" data-act="suggest">Proposer une tournée</button>'+(n?'<button class="btn" data-act="tour-clear">Vider</button>':''));
   h+='<div class="mapgrid"><section class="panel"><div class="form"><label>Départ (centre d’une commune)<select data-change="tstart">'+options([['','Libre'],...communes().filter(c=>BASE.carte.centres[c]).map(c=>[c,c])],TOUR.start)+'</select></label><label>Adresse de départ pour le guidage<input data-change="depart" value="'+esc(cfg.depart)+'" placeholder="Facultatif" maxlength="140"></label></div>';
   if(!n)h+='<div class="empty">Aucun arrêt. Utilisez « Proposer une tournée », ou ajoutez des prospects depuis la liste, la carte ou une fiche.</div>';
   else{
     h+='<div class="actions"><button class="btn sm primary" data-act="tour-opt">Optimiser l’ordre</button><span class="small muted num">'+plural(n,'arrêt')+(precise?' · environ '+tourKm().toFixed(1).replace('.',',')+' km à vol d’oiseau (estimation)':'')+'</span></div>'+(precise?'':'<p class="small muted">Positions exactes connues pour '+exact+' arrêt(s) sur '+n+' : la distance n’est pas calculée et l’ordre regroupe seulement par commune et par rue. <a href="#donnees">Géolocaliser les adresses</a> pour un ordre précis.</p>')+'<div class="rows">'
-     +TOUR.stops.map((id,i)=>{const e=P(id);return '<div class="row stop"><span class="stop-n">'+(i+1)+'</span><div class="grow"><a href="#p-'+esc(id)+'">'+esc(e.n)+'</a><div class="sub">'+esc(e.st?fullAddress(e):e.com+' · adresse à vérifier')+'</div><div class="chips">'+stateChips(e)+'</div></div><div class="actions" style="flex-wrap:nowrap;gap:4px">'+((TOUR.done||{})[id]===TODAY?'<span class="chip good">✓ Vu</span>':'<button class="btn sm primary" data-act="tour-visit" data-id="'+esc(id)+'" title="Compte-rendu de visite">✍️ Visité</button>')+'<button class="btn sm ghost" data-act="tour-move" data-i="'+i+'" data-d="-1" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button class="btn sm ghost" data-act="tour-move" data-i="'+i+'" data-d="1" aria-label="Descendre"'+(i<n-1?'':' disabled')+'>↓</button><button class="btn sm ghost" data-act="tour-del" data-i="'+i+'" aria-label="Retirer">✕</button></div></div>';}).join('')+'</div>'
+     +TOUR.stops.map((id,i)=>{const e=P(id);return '<div class="row stop"><span class="stop-n">'+(i+1)+'</span><div class="grow"><a href="#p-'+esc(id)+'">'+esc(e.n)+'</a><div class="sub">'+esc(e.st?fullAddress(e):e.com+' · adresse à vérifier')+'</div><div class="chips">'+stateChips(e)+hoursChip(e)+'</div></div><div class="actions" style="flex-wrap:nowrap;gap:4px">'+((TOUR.done||{})[id]===TODAY?'<span class="chip good">✓ Vu</span>':'<button class="btn sm primary" data-act="tour-visit" data-id="'+esc(id)+'" title="Compte-rendu de visite">✍️ Visité</button>')+'<button class="btn sm ghost" data-act="tour-move" data-i="'+i+'" data-d="-1" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button class="btn sm ghost" data-act="tour-move" data-i="'+i+'" data-d="1" aria-label="Descendre"'+(i<n-1?'':' disabled')+'>↓</button><button class="btn sm ghost" data-act="tour-del" data-i="'+i+'" aria-label="Retirer">✕</button></div></div>';}).join('')+'</div>'
      +'<form data-form="tour" class="form">'+field('Nom de la tournée','name',TOUR.name,'maxlength="60" placeholder="Mardi Villeurbanne"')+field('Date prévue','date',TOUR.date,'type="date"')+'<div><button class="btn" type="submit"'+(ready()?'':' disabled')+'>Enregistrer la tournée</button></div></form>';
   }
   h+='</section><div class="stack">';
@@ -1590,7 +1613,9 @@ ACTIONS.suggest=()=>{
 VIEWS.agenda=v=>{
   const items=nextItems(),week=addDays(7);
   const groups=[['En retard',items.filter(i=>i.date<TODAY),'crit'],['Aujourd’hui',items.filter(i=>i.date===TODAY),'warn'],['Dans les 7 jours',items.filter(i=>i.date>TODAY&&i.date<=week),''],['Plus tard',items.filter(i=>i.date>week),'']];
-  let h=banner()+head('📅 Agenda','Tes relances et rendez-vous, tirés des fiches. Touche ⏰ pour mettre un rappel dans l’agenda du téléphone.');
+  let h=banner()+head('📅 Agenda','Tes relances et rendez-vous, tirés des fiches. Touche ⏰ pour mettre un rappel dans l’agenda du téléphone.','<button class="btn primary" data-act="all-ics">📅 Tout mettre dans mon agenda</button>');
+  const smp=pendingSamples();
+  if(smp.length)h+='<section class="panel"><h2>🧪 Échantillons à récupérer <span class="chip warn">'+smp.length+'</span></h2><div class="rows">'+smp.map(x=>prospectRow(x.e,'<button class="btn sm primary" data-act="sample-back" data-id="'+esc(x.e.id)+'" data-aid="'+x.a.id+'">✓ Avis récupéré</button>',esc((x.a.sampleWhat||'Échantillon')+' · laissé le '+frDate(x.a.date)+' · ')+(x.days>=7?'<strong style="color:var(--warn-fg)">il y a '+x.days+' j</strong>':'il y a '+plural(x.days,'jour')))).join('')+'</div></section>';
   if(!items.length)h+='<div class="panel empty">Rien de planifié. Sur une fiche, utilisez « Planifier » pour fixer la prochaine action. <a href="#prospects">Choisir un prospect</a></div>';
   groups.forEach(([t,l,c])=>{if(!l.length)return;h+='<section class="panel"><h2>'+t+' <span class="chip '+c+'">'+l.length+'</span></h2><div class="rows">'+l.map(i=>prospectRow(i.e,'<div class="actions" style="gap:5px"><button class="btn sm primary" data-act="ag-done" data-id="'+esc(i.e.id)+'" data-aid="'+(i.aid||'')+'">Fait</button><button class="btn sm" data-act="ag-move" data-id="'+esc(i.e.id)+'" data-aid="'+(i.aid||'')+'">Reporter</button><button class="btn sm ghost" data-act="ics" data-id="'+esc(i.e.id)+'" data-aid="'+(i.aid||'')+'" aria-label="Ajouter à l’agenda du téléphone">⏰</button></div>','<strong class="num">'+frDate(i.date)+(i.time?' '+esc(i.time):'')+'</strong> · '+esc(i.label)+' · '+esc(i.e.com))).join('')+'</div></section>';});
   const recent=doneActs().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,15);
@@ -1942,6 +1967,7 @@ function feuOf(e){
   if(lv&&lv.ressenti==='mal')return {k:'r',why:'Visite mal passée'};
   if(f.next&&f.next.date&&f.next.date<TODAY)return {k:'o',why:'Relance en retard'};
   if((f.devis||[]).some(q=>q.statut==='envoye'&&q.date&&q.date<addDays(-7)))return {k:'o',why:'Devis sans réponse'};
+  if((f.act||[]).some(a=>a.sample&&!a.sampleBack&&a.date<=addDays(-7)))return {k:'o',why:'Échantillon à récupérer'};
   if(lv&&lv.ressenti==='moyen')return {k:'o',why:'Visite mitigée'};
   if(f.next&&f.next.date===TODAY)return {k:'o',why:'À relancer aujourd’hui'};
   if(['osm','ann','autre','gm'].includes(e.v))return {k:'o',why:'À vérifier'};
@@ -1976,7 +2002,8 @@ const GPS={pos:null,acc:null,err:null,watch:null,at:0,shown:null};
 function gpsOk(p){
   const np=[p.coords.latitude,p.coords.longitude],first=!GPS.pos,moved=GPS.shown?km(GPS.shown,np)*1000:1e9;
   GPS.pos=np;GPS.acc=Math.round(p.coords.accuracy);GPS.at=Date.now();GPS.err=null;store.set('gpsOn',true);
-  if(first||moved>30){GPS.shown=np;if(['proche','tableau','fiche'].includes(VIEW.name)&&!MODAL)scheduleRender();}
+  if(first||moved>30){GPS.shown=np;if(['proche','tableau','fiche','route'].includes(VIEW.name)&&!MODAL)scheduleRender();}
+  checkDwell();
 }
 function gpsErr(err){
   if(err.code===1){
@@ -2018,7 +2045,7 @@ function nearCard(x,full){
   const e=x.e,close=x.m<=300;
   let h='<section class="panel" style="border:2px solid var(--'+(close?'good-soft':'line')+')"><span class="small" style="font-weight:800;color:var(--'+(close?'good-fg':'muted')+')">'+(close?'👋 Tu es juste à côté de…':'📍 Le plus proche de toi')+'</span>'
    +'<div style="display:flex;gap:12px;align-items:center">'+scoreBadge(e)+'<div class="grow" style="min-width:0"><a href="#p-'+esc(e.id)+'" style="font-size:1.1rem;font-weight:800;color:var(--fg);text-decoration:none">'+esc(e.n)+'</a><div class="small muted">'+esc(distTxt(x.m))+' · '+travelTxt(x.m)+(e.st?' · '+esc(e.st):'')+'</div></div></div>'
-   +'<div class="chips">'+feuChip(e)+chip(CAT_SHORT[e.cat])+(e.statut!=='nouveau'?chip(STATUS[e.statut],'acc'):'')+'</div>'
+   +'<div class="chips">'+feuChip(e)+hoursChip(e)+chip(CAT_SHORT[e.cat])+(e.statut!=='nouveau'?chip(STATUS[e.statut],'acc'):'')+'</div>'
    +'<div class="notice">'+esc(todoFor(e))+'</div>';
   if(full)h+='<div class="actions">'+sitesBtn(e)+(e.tel&&!e.locked?'<a class="btn sm" href="'+esc(telHref(e.tel))+'">📞 Appeler</a>':'')+(e.locked?'':'<button class="btn sm primary" data-act="cr" data-id="'+esc(e.id)+'">✍️ Compte-rendu</button>')+'<a class="btn sm ghost" href="#p-'+esc(e.id)+'">Voir la fiche</a></div>';
   return h+'</section>';
@@ -2044,6 +2071,7 @@ VIEWS.proche=v=>{
     v.innerHTML=h;return;
   }
   const all=nearby(NEAR_R),list=all.filter(x=>x.e.feu.k!=='r'||x.e.statut==='client'||x.m<=300);
+  h+='<label class="check panel" style="padding:12px 14px"><input type="checkbox" data-change="autovisit"'+(autoVisitOn()?' checked':'')+'>🔎 Me proposer de noter la visite quand je reste '+DWELL_MIN+' min chez un boulanger</label>';
   h+='<div class="actions">'+[[500,'500 m'],[1500,'1,5 km'],[3000,'3 km'],[8000,'8 km']].map(([r,l])=>'<button class="btn sm'+(NEAR_R===r?' primary':'')+'" data-act="near-r" data-r="'+r+'">'+l+'</button>').join('')+'</div>';
   if(!all.length){h+='<section class="panel empty">Aucune boulangerie connue dans un rayon de '+distTxt(NEAR_R)+'. Élargis le rayon.</section>';v.innerHTML=h+gpsMap([]);return;}
   const best=list.find(x=>x.e.feu.k!=='r')||all[0];
@@ -2058,24 +2086,32 @@ ACTIONS['near-r']=el=>{NEAR_R=+el.dataset.r;render();};
 const nowTime=()=>String(new Date().getHours()).padStart(2,'0')+':'+String(new Date().getMinutes()).padStart(2,'0');
 function modalCR(id){
   const e=P(id);if(!e)return;
-  openModal('✍️ Compte-rendu de visite','<p><strong>'+esc(e.n)+'</strong> <span class="muted">· '+esc(e.com)+'</span></p><form data-form="modal" class="stack cr">'
+  const sp=samplePending(e);
+  openModal('✍️ Compte-rendu de visite','<p><strong>'+esc(e.n)+'</strong> <span class="muted">· '+esc(e.com)+'</span></p>'+(sp?'<div class="notice warn">🧪 Échantillon laissé le '+frDate(sp.date)+(sp.sampleWhat?' ('+esc(sp.sampleWhat)+')':'')+' : pense à demander son avis.</div>':'')+'<form data-form="modal" class="stack cr">'
    +'<fieldset class="seg" style="--n:3"><legend>Comment ça s’est passé ?</legend>'+Object.entries(RESSENTI).map(([k,[em,l]])=>'<label><input type="radio" name="ressenti" value="'+k+'" required><span class="e">'+em+'</span>'+l+'</label>').join('')+'</fieldset>'
    +'<label>📝 Notes<textarea name="text" maxlength="3000" placeholder="Qui as-tu vu ? Qu’as-tu présenté ? Ce qu’il en pense…"></textarea></label>'
-   +'<label>Échantillons laissés / produits présentés<input name="result" maxlength="200" placeholder="Ex. : échantillon O-tentic, fiche Mimetic"></label>'
+   +'<div class="actions"><button type="button" class="btn sm" data-act="dictate">🎤 Dicter</button><button type="button" class="btn sm" data-act="claude-cr" data-id="'+esc(id)+'">📋 Préparer pour Claude</button><label class="btn sm" style="position:relative">📸 Photo<input type="file" name="photo" accept="image/*" capture="environment" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div>'
+   +'<label>🎁 Produits présentés<input name="result" maxlength="200" placeholder="Ex. : fiche Mimetic, dégustation Belcolade"></label>'
+   +'<label class="check"><input type="checkbox" name="sample">🧪 J’ai laissé un échantillon</label>'
+   +'<label class="samplew">Quel échantillon ?<input name="sampleWhat" maxlength="120" placeholder="Ex. : levain O-tentic Durum"></label>'
    +'<fieldset class="seg" style="--n:2"><legend>🔁 À revisiter ?</legend><label><input type="radio" name="revisite" value="oui" checked><span class="e">👍</span>Oui, je repasse</label><label><input type="radio" name="revisite" value="non"><span class="e">✋</span>Non, pas pour l’instant</label></fieldset>'
-   +'<div class="form relance"><label class="full">📅 Relance<input name="nlabel" maxlength="120" list="nx-cr" placeholder="Repasser récupérer l’avis"><datalist id="nx-cr"><option value="Repasser récupérer l’avis"><option value="Rappeler"><option value="Passer avec des échantillons"><option value="Envoyer le devis"><option value="Relancer le devis"><option value="Essai au fournil"></datalist></label>'
+   +'<div class="form relance"><label class="full">📅 Relance<input name="nlabel" maxlength="120" list="nx-cr" placeholder="Repasser récupérer l’avis"><datalist id="nx-cr"><option value="Récupérer l’avis sur l’échantillon"><option value="Repasser récupérer l’avis"><option value="Rappeler"><option value="Passer avec des échantillons"><option value="Envoyer le devis"><option value="Relancer le devis"><option value="Essai au fournil"></datalist></label>'
    +'<label>Date<input type="date" name="ndate" value="'+addDays(7)+'"></label><label>Heure<input type="time" name="ntime" value="10:00"></label>'
    +'<label class="check full"><input type="checkbox" name="ics" checked>⏰ Ajouter un rappel dans l’agenda du téléphone</label></div>'
-   +submitRow('Enregistrer')+'</form><style>.cr:has(input[name=revisite][value=non]:checked) .relance{display:none}</style>',v=>{
-    const rev=v.revisite==='oui';
+   +submitRow('Enregistrer')+'</form><style>.cr:has(input[name=revisite][value=non]:checked) .relance{display:none}.cr .samplew{display:none}.cr:has(input[name=sample]:checked) .samplew{display:flex}</style>',v=>{
+    if(REC)try{REC.stop();}catch(x){}
+    const rev=v.revisite==='oui',smp=!!v.sample,aid=newId();
+    const label=(v.nlabel||'').trim()||(smp?'Récupérer l’avis sur l’échantillon':'Revisiter');
     const ok=saveFiche(id,f=>{
-      f.act.push({id:newId(),type:'visite',date:TODAY,time:nowTime(),text:(v.text||'').trim(),result:(v.result||'').trim(),ressenti:v.ressenti,revisite:rev,done:true});
-      advance(f,'contacte');
-      if(rev)f.next={label:(v.nlabel||'').trim()||'Revisiter',date:v.ndate||addDays(7),time:v.ntime||'',type:'visite'};
+      if(smp)(f.act||[]).forEach(x=>{if(x.sample&&!x.sampleBack)x.sampleBack=TODAY;});
+      f.act.push({id:aid,type:'visite',date:TODAY,time:nowTime(),text:(v.text||'').trim(),result:(v.result||'').trim(),ressenti:v.ressenti,revisite:rev,done:true,sample:smp,sampleWhat:smp?(v.sampleWhat||'').trim():''});
+      advance(f,'contacte');if(smp)advance(f,'negociation');
+      if(rev)f.next={label,date:v.ndate||addDays(7),time:v.ntime||'',type:'visite'};
       else f.next=null;
     });
     if(!ok)return false;
-    TOUR.done=Object.assign({},TOUR.done,{[id]:TODAY});saveDraft();
+    TOUR.done=Object.assign({},TOUR.done,{[id]:TODAY});saveDraft();hideVisitPrompt();
+    if(v.photo&&v.photo.size)addPhoto(id,v.photo,'Visite du '+frDate(TODAY));
     toast(RESSENTI[v.ressenti][0]+' Compte-rendu enregistré'+(rev?' · relance le '+frDate(v.ndate||addDays(7)):''));
     if(rev&&v.ics)setTimeout(()=>downloadIcs(P(id)),300);
   });
@@ -2122,19 +2158,22 @@ function pcard(e,sub,right){return '<a class="pcard" href="#p-'+esc(e.id)+'">'+s
 function homeTop(){
   const d=data(),items=nextItems(),late=items.filter(i=>i.date<TODAY),today=items.filter(i=>i.date===TODAY);
   const tourToday=TOUR.stops.length&&(!TOUR.date||TOUR.date===TODAY)?TOUR.stops.map(P).filter(Boolean):[];
-  const dayIds=new Set([...late,...today].map(i=>i.e.id).concat(tourToday.map(e=>e.id)));
+  const dayIds=new Set([...late,...today].map(i=>i.e.id).concat(tourToday.filter(e=>!isDone(e.id)).map(e=>e.id)));
   const dayList=[...dayIds].map(P).filter(Boolean),cnt={v:0,o:0,r:0,g:0};dayList.forEach(e=>cnt[e.feu.k]++);
   const Q=d.list.filter(e=>!e.ferme&&!e.noProspect);
   const clients=d.list.filter(e=>e.statut==='client').length,hi=Q.filter(e=>e.tier==='te'||e.tier==='el').length;
   const v30=doneActs().filter(a=>(a.type==='visite'||a.type==='rdv')&&a.date>=addDays(-30)).length;
   let h=banner()+'<div class="hello"><div><div class="date">'+esc(NOW.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}))+'</div><h1>Bonjour 👋</h1></div><span class="offline-pill"><i></i>'+(navigator.onLine?'Prêt hors ligne':'📴 Hors ligne')+'</span></div>';
-  h+='<section class="hero"><div class="top"><span>🥖 Ta journée</span><span class="pill">'+(tourToday.length?'🚗 Tournée : '+plural(tourToday.length,'arrêt'):'Aucune tournée prévue')+'</span></div>'
+  h+='<section class="hero"><div class="top"><span>🥖 Ta journée</span><span class="pill">'+(tourToday.length?'🚗 Tournée : '+tourToday.filter(e=>isDone(e.id)).length+' / '+tourToday.length:'Aucune tournée prévue')+'</span></div>'
    +(dayList.length?'<div class="big"><b>'+dayList.length+'</b><span>'+(dayList.length>1?'fournils à voir ou relancer':'fournil à voir ou relancer')+'</span></div>':'<div class="big"><span style="font-size:1.25rem">Rien de prévu aujourd’hui ☕</span></div>')
    +(dayList.length?'<div class="feux">'+['v','o','r','g'].filter(k=>cnt[k]).map(k=>'<span style="color:var(--'+({v:'good-fg',o:'warn-fg',r:'crit-fg',g:'muted'})[k]+')">'+FEU[k][0]+' '+cnt[k]+'</span>').join('')+'</div>':'')
-   +(tourToday.length?'<a class="btn" href="#tournees">Voir la tournée</a>':'<button class="btn" data-act="go" data-to="tournees">Préparer une tournée</button>')+'</section>';
+   +'<div class="actions">'+(tourToday.length?'<a class="btn" href="#route">▶️ '+(TOUR.stops.some(isDone)?'Reprendre':'Démarrer')+' la tournée</a>':'<button class="btn" data-act="go" data-to="tournees">Préparer une tournée</button>')+(dayReport().n?'<button class="btn" style="background:rgba(255,255,255,.18);color:#fff" data-act="share-day">📤 Bilan du jour</button>':'')+'</div></section>';
+  h+=challengeCard(visitStats());
+  const smp=pendingSamples(),smpLate=smp.filter(x=>x.days>=7);
+  if(smp.length)h+='<a class="near off" href="#agenda" style="border-color:var(--'+(smpLate.length?'warn-soft':'line')+')"><span class="ico">🧪</span><span class="grow"><span class="k">Échantillons</span><div class="n">'+plural(smp.length,'avis à récupérer')+(smpLate.length?' · '+smpLate.length+' depuis 7 j ou plus':'')+'</div></span></a>';
   if(GPS.pos){const nb=nearby(3000),n=nb.find(x=>x.e.feu.k!=='r')||nb[0];if(n)h+='<a class="near'+(n.m>300?' off':'')+'" href="#proche"><span class="ico">📍</span><span class="grow"><span class="k">'+(n.m<=300?'GPS · tu es juste à côté de':'GPS · le plus proche')+'</span><div class="n">'+FEU[n.e.feu.k][0]+' '+esc(n.e.n)+' <span class="muted" style="font-weight:600">· '+distTxt(n.m)+'</span></div></span><span class="btn sm go">J’y passe</span></a>';}
   else h+='<a class="near off" href="#proche"><span class="ico">📍</span><span class="grow"><span class="k">Autour de moi</span><div class="n">Active le GPS pour savoir à côté de qui tu es</div></span></a>';
-  h+='<div class="kpis"><a class="kpi" href="#prospects" data-act="filter" data-f="'+esc(JSON.stringify({dispo:'ok'}))+'"><b>'+Q.length.toLocaleString('fr-FR')+'</b><span>Prospects</span></a><a class="kpi" href="#prospects" data-act="filter" data-f="'+esc(JSON.stringify({tier:'hi'}))+'"><b>🟢 '+hi+'</b><span>Fort potentiel</span></a><a class="kpi" href="#agenda"><b>'+v30+'</b><span>Visites (30 j)</span></a><a class="kpi" href="#prospects" data-act="filter" data-f="'+esc(JSON.stringify({status:'client'}))+'"><b>'+clients+'</b><span>Clients</span></a></div>';
+  h+='<div class="kpis"><a class="kpi" href="#prospects" data-act="filter" data-f="'+esc(JSON.stringify({dispo:'ok'}))+'"><b>'+Q.length.toLocaleString('fr-FR')+'</b><span>Prospects</span></a><a class="kpi" href="#prospects" data-act="filter" data-f="'+esc(JSON.stringify({tier:'hi'}))+'"><b>🟢 '+hi+'</b><span>Fort potentiel</span></a><a class="kpi" href="#visites"><b>'+v30+'</b><span>Visites (30 j)</span></a><a class="kpi" href="#prospects" data-act="filter" data-f="'+esc(JSON.stringify({status:'client'}))+'"><b>'+clients+'</b><span>Clients</span></a></div>';
   const rem=[...late,...today];
   h+='<div class="sec-title"><h2>⏰ Rappels du jour</h2><a href="#agenda">Agenda</a></div>';
   if(rem.length)h+='<div class="cardlist">'+rem.slice(0,6).map(i=>pcard(i.e,(i.date<TODAY?'⚠️ En retard · ':i.time?i.time+' · ':'')+i.label,'<button class="btn sm primary" data-act="ag-done" data-id="'+esc(i.e.id)+'" data-aid="'+(i.aid||'')+'">Fait</button>')).join('')+'</div>';
@@ -2144,6 +2183,383 @@ function homeTop(){
   h+='<div class="sec-title"><h2>🔥 Meilleurs prospects à contacter</h2><a href="#prospects" data-act="filter" data-f="'+esc(JSON.stringify({status:'nouveau',dispo:'ok'}))+'">Tout voir</a></div><div class="cardlist">'+top.map(e=>pcard(e,CAT_SHORT[e.cat]+' · '+e.com)).join('')+'</div>';
   return h;
 }
+
+/* ===================== v2 : terrain ===================== */
+/* ---------- horaires d'ouverture (format OpenStreetMap) ---------- */
+const DAYS=['Mo','Tu','We','Th','Fr','Sa','Su'],DAY_FR=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+function expandDays(s){
+  const out=new Set();
+  for(const part of s.split(',').map(x=>x.trim()).filter(Boolean)){
+    const m=/^(Mo|Tu|We|Th|Fr|Sa|Su)(?:-(Mo|Tu|We|Th|Fr|Sa|Su))?$/.exec(part);if(!m)return null;
+    let a=DAYS.indexOf(m[1]),b=m[2]?DAYS.indexOf(m[2]):a;
+    for(let i=a;;i=(i+1)%7){out.add(i);if(i===b)break;}
+  }
+  return [...out];
+}
+const HOURS_CACHE=new Map();
+function parseHours(s){
+  if(!s)return null;
+  if(HOURS_CACHE.has(s))return HOURS_CACHE.get(s);
+  let week=null;
+  try{
+    const w=Array.from({length:7},()=>[]);let ok=false;
+    for(const rule of String(s).split(';').map(x=>x.trim()).filter(Boolean)){
+      if(/^PH\b/.test(rule))continue;
+      if(/\[|"|SH|week|sunrise|sunset|\+/.test(rule))throw 0;
+      const m=/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?\s*,?\s*)*)(.*)$/.exec(rule);
+      const days=m[1].trim()?expandDays(m[1].replace(/,\s*$/,'')):[0,1,2,3,4,5,6];if(!days)throw 0;
+      const rest=m[2].trim();
+      if(/^(off|closed)$/.test(rest)){days.forEach(d=>w[d]=[]);ok=true;continue;}
+      const iv=[...rest.matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)].map(x=>[+x[1]*60+ +x[2],+x[3]*60+ +x[4]]);
+      if(!iv.length)throw 0;
+      days.forEach(d=>w[d]=iv);ok=true;
+    }
+    week=ok?w:null;
+  }catch(e){week=null;}
+  HOURS_CACHE.set(s,week);return week;
+}
+const fmtH=m=>Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');
+/* état à une date donnée : {open, txt, cls} ou null si horaires inconnus */
+function openAt(e,d){
+  const w=parseHours(e.hor);if(!w)return null;
+  d=d||new Date();const di=(d.getDay()+6)%7,mn=d.getHours()*60+d.getMinutes(),iv=w[di];
+  if(!iv.length){
+    for(let k=1;k<=7;k++){const n=(di+k)%7;if(w[n].length)return {open:false,cls:'r',txt:'Fermé le '+DAY_FR[di]+' · rouvre '+(k===1?'demain':DAY_FR[n])+' à '+fmtH(w[n][0][0])};}
+    return {open:false,cls:'r',txt:'Fermé'};
+  }
+  const cur=iv.find(([a,b])=>mn>=a&&mn<b);
+  if(cur)return {open:true,cls:'v',txt:'Ouvert jusqu’à '+fmtH(cur[1])+(cur[1]-mn<=30?' (ferme bientôt)':'')};
+  const nx=iv.find(([a])=>a>mn);
+  if(nx)return {open:false,cls:'o',txt:'Fermé · ouvre à '+fmtH(nx[0])};
+  return {open:false,cls:'r',txt:'Fermé pour aujourd’hui'};
+}
+const hoursChip=(e,d)=>{const s=openAt(e,d);return s?'<span class="feu '+s.cls+'">'+(s.open?'🕐':'🔒')+' '+esc(s.txt)+'</span>':'';};
+
+/* ---------- échantillons ---------- */
+function pendingSamples(){
+  const out=[];
+  for(const [id,f] of ST.fiches)(f.act||[]).forEach(a=>{if(a.sample&&!a.sampleBack){const e=P(id);if(e)out.push({e,a,days:Math.max(0,Math.floor((NOW-new Date(a.date+'T12:00'))/864e5))});}});
+  return out.sort((x,y)=>y.days-x.days);
+}
+const samplePending=e=>(e.f.act||[]).find(a=>a.sample&&!a.sampleBack)||null;
+ACTIONS['sample-back']=el=>{
+  const id=el.dataset.id,aid=el.dataset.aid,e=P(id);if(!e)return;
+  const a=(e.f.act||[]).find(x=>x.id===aid);
+  openModal('🧪 Avis sur l’échantillon','<p><strong>'+esc(e.n)+'</strong>'+(a&&a.sampleWhat?' · '+esc(a.sampleWhat):'')+'</p><form data-form="modal" class="stack">'
+   +'<fieldset class="seg" style="--n:3"><legend>Qu’en a-t-il pensé ?</legend>'+Object.entries({bien:['😀','Il aime'],moyen:['😐','Mitigé'],mal:['😕','Il n’aime pas']}).map(([k,[em,l]])=>'<label><input type="radio" name="avis" value="'+k+'" required><span class="e">'+em+'</span>'+l+'</label>').join('')+'</fieldset>'
+   +'<label>📝 Commentaire<textarea name="text" maxlength="1000" placeholder="Ce qu’il en dit, prochaine étape…"></textarea></label>'
+   +'<label class="check"><input type="checkbox" name="commande">🛒 Il passe commande / veut un devis</label>'+submitRow('Enregistrer')+'</form>',v=>saveFiche(id,f=>{
+    const x=f.act.find(y=>y.id===aid);if(x){x.sampleBack=TODAY;x.sampleAvis=v.avis;}
+    f.act.push({id:newId(),type:'visite',date:TODAY,time:nowTime(),text:'Avis échantillon'+(x&&x.sampleWhat?' ('+x.sampleWhat+')':'')+' : '+({bien:'😀 il aime',moyen:'😐 mitigé',mal:'😕 il n’aime pas'})[v.avis]+(v.text.trim()?' · '+v.text.trim():''),done:true,ressenti:v.avis});
+    if(v.commande){advance(f,'negociation');f.next={label:'Envoyer le devis',date:addDays(2),time:'',type:'email'};}
+    else if(f.next&&/échantillon|avis/i.test(f.next.label||''))f.next=null;
+  }));
+};
+
+/* ---------- partage ---------- */
+async function shareText(title,text){
+  try{if(navigator.share){await navigator.share({title,text});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  if(await copyQuiet(text))toast('📋 Copié : colle-le dans ton e-mail ou ton message');
+  else openModal(title,'<textarea readonly style="min-height:240px" onfocus="this.select()">'+esc(text)+'</textarea>');
+}
+async function copyQuiet(t){
+  try{await navigator.clipboard.writeText(t);return true;}catch(e){}
+  try{const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok;}catch(e){return false;}
+}
+function crText(e,a){
+  const f=e.f,L=['🥖 Compte-rendu de visite','','🏪 '+e.n+' · '+e.com+(e.st?' ('+e.st+')':''),'📅 '+frDate(a.date)+(a.time?' à '+a.time:'')];
+  if(a.ressenti&&RESSENTI[a.ressenti])L.push(RESSENTI[a.ressenti][0]+' '+RESSENTI[a.ressenti][1]);
+  if(a.text)L.push('','📝 '+a.text);
+  if(a.result)L.push('🎁 Présenté / laissé : '+a.result);
+  if(a.sample)L.push('🧪 Échantillon laissé'+(a.sampleWhat?' : '+a.sampleWhat:''));
+  if(f.next&&f.next.date)L.push('','➡️ Prochaine étape : '+f.next.label+' le '+frDate(f.next.date)+(f.next.time?' à '+f.next.time:''));
+  else if(a.revisite===false)L.push('','✋ Pas à revisiter pour l’instant');
+  return L.join('\n');
+}
+ACTIONS['share-cr']=el=>{const e=P(el.dataset.id||FT.id);if(!e)return;const a=(e.f.act||[]).find(x=>x.id===el.dataset.aid);if(a)shareText('Compte-rendu · '+e.n,crText(e,a));};
+function dayReport(day){
+  day=day||TODAY;const vis=[];
+  for(const [id,f] of ST.fiches)(f.act||[]).filter(a=>a.done&&a.date===day&&(a.type==='visite'||a.type==='rdv')).forEach(a=>{const e=P(id);if(e)vis.push({e,a});});
+  vis.sort((x,y)=>(x.a.time||'').localeCompare(y.a.time||''));
+  const cnt={bien:0,moyen:0,mal:0};vis.forEach(v=>{if(cnt[v.a.ressenti]!==undefined)cnt[v.a.ressenti]++;});
+  const samples=vis.filter(v=>v.a.sample).length,relances=vis.filter(v=>v.e.f.next&&v.e.f.next.date>day).length;
+  const L=['📊 Bilan du '+frDate(day),'','🚗 '+plural(vis.length,'visite')+(vis.length?' · '+['bien','moyen','mal'].filter(k=>cnt[k]).map(k=>RESSENTI[k][0]+' '+cnt[k]).join(' '):''),'🧪 '+plural(samples,'échantillon laissé','échantillons laissés'),'📅 '+plural(relances,'relance planifiée','relances planifiées')];
+  if(vis.length)L.push('');
+  vis.forEach(v=>L.push((RESSENTI[v.a.ressenti]?RESSENTI[v.a.ressenti][0]:'•')+' '+v.e.n+' ('+v.e.com+')'+(v.a.text?' : '+v.a.text.replace(/\s+/g,' ').slice(0,140):'')+(v.a.sample?' · 🧪 '+(v.a.sampleWhat||'échantillon'):'')+(v.e.f.next&&v.e.f.next.date>day?' → '+v.e.f.next.label+' le '+frDate(v.e.f.next.date):'')));
+  return {text:L.join('\n'),n:vis.length};
+}
+ACTIONS['share-day']=()=>{const r=dayReport();if(!r.n){toast('Aucune visite notée aujourd’hui.');return;}shareText('Bilan du '+frDate(TODAY),r.text);};
+
+/* ---------- Claude ---------- */
+function claudePrompt(e,notes,mode){
+  const o=opportunities(e).list.slice(0,4).map(x=>x.l+' ('+x.p+')').join(' ; ');
+  const hist=sortedActs(e.f).filter(a=>a.text).slice(0,3).map(a=>'- '+frDate(a.date)+' '+ACT_TYPES[a.type]+' : '+a.text.slice(0,300)).join('\n')||'aucun';
+  const facts=[['Établissement',e.n],['Activité',CAT_LABEL[e.cat]],['Commune',e.com],['Adresse',e.st],['Effectif',e.eff],['Création',e.cre?frDate(e.cre):''],['Statut commercial',STATUS[e.statut]],['Feu',FEU[e.feu.k][1]+' ('+e.feu.why+')']].filter(x=>x[1]).map(([k,v])=>k+' : '+v).join('\n');
+  if(mode==='prep')return 'Je suis commercial Puratos (ingrédients pour boulangerie, pâtisserie, chocolaterie). Prépare ma visite chez ce prospect en 150 mots maximum, en français : 1) ce qu’on sait, 2) une phrase d’accroche, 3) trois questions à poser, 4) deux produits à proposer et pourquoi. N’invente aucun fait.\n\nFiche :\n'+facts+'\nGammes pertinentes : '+o+'\nDerniers échanges :\n'+hist;
+  return 'Je suis commercial Puratos (ingrédients pour boulangerie, pâtisserie, chocolaterie). Rédige le compte-rendu de ma visite à partir de mes notes en vrac ci-dessous. En français, 120 mots maximum, ton professionnel, sans rien inventer. Structure : Contexte · Ce qui a été présenté · Réaction du client · Prochaine étape (avec une date de relance proposée). Termine par une ligne « Ressenti : bien / mitigé / mal ».\n\nMes notes :\n'+(notes||'(aucune note)')+'\n\nFiche du prospect :\n'+facts+'\nGammes pertinentes : '+o+'\nÉchanges précédents :\n'+hist;
+}
+async function toClaude(text){
+  const ok=await copyQuiet(text);
+  toast(ok?'📋 Copié ! Colle-le dans Claude, puis recopie sa réponse ici.':'Copie impossible : sélectionne le texte à la main.');
+  window.open('https://claude.ai/new','_blank','noopener');
+}
+ACTIONS['claude-cr']=el=>{const form=el.closest('form'),e=P(el.dataset.id);if(!e)return;toClaude(claudePrompt(e,form?form.querySelector('textarea[name=text]').value.trim():'','cr'));};
+ACTIONS['claude-prep']=()=>{const e=P(FT.id);if(e)toClaude(claudePrompt(e,'','prep'));};
+
+/* ---------- dictée ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let REC=null;
+ACTIONS.dictate=el=>{
+  const ta=(el.closest('form')||document).querySelector('textarea');
+  if(REC){try{REC.stop();}catch(e){}return;}
+  if(!SR||!ta){toast('🎤 Touche le micro du clavier de l’iPhone pour dicter.');if(ta)ta.focus();return;}
+  const r=new SR();r.lang='fr-FR';r.continuous=true;r.interimResults=false;
+  const base=ta.value.trim();let txt='';
+  r.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++)if(ev.results[i].isFinal)txt+=(txt?' ':'')+ev.results[i][0].transcript.trim();ta.value=(base?base+' ':'')+txt;};
+  r.onerror=ev=>toast(ev.error==='not-allowed'||ev.error==='service-not-allowed'?'Micro refusé : autorise-le, ou utilise le micro du clavier.':ev.error==='network'?'Dictée indisponible hors ligne : utilise le micro du clavier 🎤.':'Dictée arrêtée.');
+  r.onend=()=>{REC=null;if(el.isConnected){el.textContent='🎤 Dicter';el.classList.remove('primary');}};
+  try{r.start();REC=r;el.textContent='⏹️ Arrêter la dictée';el.classList.add('primary');}catch(e){toast('🎤 Utilise le micro du clavier pour dicter.');ta.focus();}
+};
+
+/* ---------- photos (stockées dans l'appareil) ---------- */
+const PHOTO_URL=new Map();
+function photoStore(mode){return IDB.db.transaction('photos',mode).objectStore('photos');}
+const photoPut=(id,b)=>new Promise((res,rej)=>{const t=IDB.db.transaction('photos','readwrite');t.objectStore('photos').put(b,id);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});
+const photoGet=id=>new Promise((res,rej)=>{const q=photoStore('readonly').get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});
+const photoDel=id=>new Promise(res=>{const t=IDB.db.transaction('photos','readwrite');t.objectStore('photos').delete(id);t.oncomplete=()=>res();t.onerror=()=>res();});
+function shrinkImage(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{const k=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>b?res(b):rej(new Error('image')),'image/jpeg',0.78);};
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('image illisible'));};
+    img.src=url;
+  });
+}
+async function addPhoto(id,file,note){
+  if(!file||!file.size)return false;
+  if(ST.mode!=='local'||!IDB.db||!IDB.db.objectStoreNames.contains('photos')){toast('Photos indisponibles sur cet appareil.');return false;}
+  try{
+    const b=await shrinkImage(file),pid='ph'+newId();await photoPut(pid,b);
+    saveFiche(id,f=>{f.photos=f.photos||[];f.photos.push({id:pid,date:TODAY,note:(note||'').slice(0,140)});});
+    return true;
+  }catch(e){toast(e&&e.name==='QuotaExceededError'?'Mémoire pleine : photo non enregistrée.':'Photo non enregistrée.');return false;}
+}
+async function hydratePhotos(root){
+  if(!root||!IDB.db||!IDB.db.objectStoreNames.contains('photos'))return;
+  for(const img of root.querySelectorAll('img[data-photo]')){
+    const id=img.dataset.photo;
+    if(!PHOTO_URL.has(id)){const b=await photoGet(id).catch(()=>null);if(!b)continue;PHOTO_URL.set(id,URL.createObjectURL(b));}
+    img.src=PHOTO_URL.get(id);
+  }
+}
+function photosPanel(e,dis){
+  const ph=(e.f.photos||[]).slice().reverse();
+  return '<section class="panel"><div class="sec-title"><h2>📸 Photos</h2><label class="btn sm primary" style="position:relative">+ Photo<input type="file" accept="image/*" capture="environment" data-change="photo-add" data-id="'+esc(e.id)+'" style="position:absolute;inset:0;opacity:0;cursor:pointer"'+dis+'></label></div>'
+   +(ph.length?'<div class="photos">'+ph.map(p=>'<button type="button" data-act="photo-view" data-id="'+esc(e.id)+'" data-pid="'+p.id+'" aria-label="Voir la photo du '+frDate(p.date)+'"><img data-photo="'+p.id+'" alt=""><span>'+frDate(p.date).slice(0,5)+'</span></button>').join('')+'</div>':'<p class="muted small">Vitrine, produits, étiquettes de fournisseurs… Les photos restent dans ce téléphone.</p>')+'</section>';
+}
+CHANGES['photo-add']=async el=>{const f=el.files[0],id=el.dataset.id;el.value='';if(f&&await addPhoto(id,f))toast('📸 Photo ajoutée');};
+ACTIONS['photo-view']=el=>{
+  const e=P(el.dataset.id),p=e&&(e.f.photos||[]).find(x=>x.id===el.dataset.pid);if(!p)return;
+  openModal('📸 '+e.n+' · '+frDate(p.date),'<img data-photo="'+p.id+'" alt="Photo" style="width:100%;border-radius:16px;background:var(--surface-2);min-height:200px">'+(p.note?'<p>'+esc(p.note)+'</p>':'')+'<div class="actions"><button class="btn danger sm" data-act="photo-del" data-id="'+esc(e.id)+'" data-pid="'+p.id+'">Supprimer la photo</button></div>');
+  hydratePhotos($('#overlay'));
+};
+ACTIONS['photo-del']=async el=>{
+  const id=el.dataset.id,pid=el.dataset.pid;
+  if(!await confirmBox('Supprimer cette photo ?','Supprimer',true))return;
+  await photoDel(pid);if(PHOTO_URL.has(pid)){URL.revokeObjectURL(PHOTO_URL.get(pid));PHOTO_URL.delete(pid);}
+  saveFiche(id,f=>{f.photos=(f.photos||[]).filter(x=>x.id!==pid);});toast('Photo supprimée');
+};
+
+/* ---------- détection automatique des visites ---------- */
+const DWELL={id:null,since:0,asked:new Set(),shown:null};
+const DWELL_MIN=3;
+const autoVisitOn=()=>store.get('autoVisit')!==false;
+function checkDwell(){
+  if(!autoVisitOn()||!GPS.pos||!BASE.meta||!ready()||(GPS.acc&&GPS.acc>120)||Date.now()-GPS.at>180000)return;
+  const near=nearby(100).filter(x=>!x.e.ferme&&!x.e.locked);
+  const stop=near.find(x=>TOUR.stops.includes(x.e.id)&&x.m<=120)||near.find(x=>x.m<=70);
+  const id=stop?stop.e.id:null;
+  if(id!==DWELL.id){DWELL.id=id;DWELL.since=Date.now();if(!id)hideVisitPrompt();return;}
+  if(!id)return;
+  const e=stop.e,key=id+'|'+TODAY,lv=lastVisit(e);
+  if(DWELL.asked.has(key)||(TOUR.done||{})[id]===TODAY||(lv&&lv.date===TODAY))return;
+  if(Date.now()-DWELL.since>=DWELL_MIN*60000){DWELL.asked.add(key);showVisitPrompt(e);}
+}
+function showVisitPrompt(e){
+  const box=$('#vprompt');if(!box)return;DWELL.shown=e.id;
+  box.innerHTML='<div class="vprompt" role="alertdialog" aria-label="Visite détectée"><div class="t">📍 Tu es chez <b>'+esc(e.n)+'</b> depuis '+DWELL_MIN+' min</div><div class="small" style="opacity:.85">'+esc(todoFor(e))+'</div><div class="actions"><button class="btn sm go" data-act="vp-cr" data-id="'+esc(e.id)+'">✍️ Noter la visite</button><button class="btn sm" data-act="vp-no">Pas maintenant</button></div></div>';
+  if(navigator.vibrate)try{navigator.vibrate([120,80,120]);}catch(x){}
+}
+function hideVisitPrompt(){const box=$('#vprompt');if(box)box.innerHTML='';DWELL.shown=null;}
+ACTIONS['vp-cr']=el=>{const id=el.dataset.id;hideVisitPrompt();modalCR(id);};
+ACTIONS['vp-no']=()=>hideVisitPrompt();
+CHANGES.autovisit=el=>{store.set('autoVisit',el.checked);toast(el.checked?'🔎 Détection des visites activée':'Détection des visites désactivée');if(el.checked)startGPS();};
+setInterval(checkDwell,20000);
+
+/* ---------- tournée en cours ---------- */
+const isDone=id=>(TOUR.done||{})[id]===TODAY;
+const isSkip=id=>(TOUR.skip||{})[id]===TODAY;
+function routeCurrent(){return TOUR.stops.find(id=>!isDone(id)&&!isSkip(id))||TOUR.stops.find(id=>!isDone(id))||null;}
+VIEWS.route=v=>{
+  TOUR.stops=TOUR.stops.filter(id=>P(id));
+  const n=TOUR.stops.length;
+  if(!n){v.innerHTML=banner()+'<div class="hello"><div><div class="date">Tournée en cours</div><h1>🚗 Ma tournée</h1></div></div><section class="panel empty">Aucune tournée en cours. <a href="#tournees">Prépare une tournée</a> puis touche « ▶️ Démarrer ».</section>';return;}
+  if(GPS.watch===null&&!GPS.err&&store.get('gpsOn')!==false)startGPS();
+  const done=TOUR.stops.filter(isDone).length,curId=routeCurrent(),pct=Math.round(done/n*100);
+  let h=banner()+'<div class="hello"><div><div class="date">'+esc(TOUR.name||'Tournée du jour')+'</div><h1>🚗 Tournée en cours</h1></div><button class="btn sm ghost" data-act="route-end">Terminer</button></div>'
+   +'<div class="stack" style="gap:6px"><div class="sec-title"><span class="small" style="font-weight:800">'+done+' / '+n+' visités</span><span class="small muted">'+pct+' %</span></div><div class="prog"><i style="width:'+pct+'%"></i></div></div>';
+  if(!curId){
+    const r=dayReport();
+    h+='<section class="panel" style="align-items:flex-start"><h2>🎉 Tournée terminée !</h2><pre class="ai" style="white-space:pre-wrap;font:inherit;margin:0;background:var(--surface-2);border-radius:14px;padding:12px;width:100%">'+esc(r.text)+'</pre><div class="actions"><button class="btn primary" data-act="share-day">📤 Envoyer le bilan</button><a class="btn" href="#tableau">Retour à l’accueil</a></div></section>';
+  }else{
+    const e=P(curId),i=TOUR.stops.indexOf(curId),dist=GPS.pos&&e.geo?km(GPS.pos,[e.geo[0],e.geo[1]])*1000:null;
+    h+='<section class="panel route-card"><span class="small" style="font-weight:800;color:var(--accent)">Arrêt '+(i+1)+' sur '+n+(isSkip(curId)?' · passé plus tôt':'')+'</span>'
+     +'<div style="display:flex;gap:12px;align-items:center">'+scoreBadge(e)+'<div class="grow" style="min-width:0"><a href="#p-'+esc(e.id)+'" style="font-size:1.25rem;font-weight:800;color:var(--fg);text-decoration:none">'+esc(e.n)+'</a><div class="small muted">'+esc(e.st?fullAddress(e):e.com)+'</div>'+(dist!==null?'<div class="small muted">📍 à '+distTxt(dist)+' · '+travelTxt(dist)+'</div>':'')+'</div></div>'
+     +'<div class="chips">'+feuChip(e)+hoursChip(e)+(e.statut!=='nouveau'?chip(STATUS[e.statut],'acc'):'')+'</div>'
+     +'<div class="notice">'+esc(todoFor(e))+'</div>'
+     +(samplePending(e)?'<div class="notice warn">🧪 Échantillon laissé le '+frDate(samplePending(e).date)+' : demande son avis.</div>':'')
+     +'<div class="bigacts">'+((e.st||e.geo)?'<a class="bigact" href="'+esc(itineraryUrl(e))+'" target="_blank" rel="noopener noreferrer"><span class="e">🧭</span>Itinéraire</a>':'<span class="bigact off"><span class="e">🧭</span>Itinéraire</span>')
+     +(e.tel&&!e.locked?'<a class="bigact" href="'+esc(telHref(e.tel))+'"><span class="e">📞</span>Appeler</a>':'<span class="bigact off"><span class="e">📞</span>Appeler</span>')
+     +'<button class="bigact primary" data-act="cr" data-id="'+esc(e.id)+'"><span class="e">✍️</span>Visité</button>'
+     +'<button class="bigact" data-act="route-skip" data-id="'+esc(e.id)+'"><span class="e">⏭️</span>Passer</button></div></section>';
+  }
+  h+='<div class="sec-title"><h2>Les arrêts</h2>'+(done?'<button class="btn sm ghost" data-act="share-day">📤 Bilan du jour</button>':'')+'</div><div class="cardlist">'
+   +TOUR.stops.map((id,i)=>{const e=P(id),st=isDone(id)?'<span class="chip good">✓ Vu</span>':isSkip(id)?'<button class="btn sm ghost" data-act="route-unskip" data-id="'+esc(id)+'">⏭️ Reprendre</button>':id===curId?'<span class="chip acc">▶️ Maintenant</span>':'';
+     const lv=isDone(id)?lastVisit(e):null;
+     return '<div class="pcard" style="'+(isDone(id)?'opacity:.7':'')+'"><span class="stop-n">'+(i+1)+'</span><a class="grow" href="#p-'+esc(id)+'" style="text-decoration:none;color:inherit"><span class="n">'+(lv&&RESSENTI[lv.ressenti]?RESSENTI[lv.ressenti][0]+' ':FEU[e.feu.k][0]+' ')+esc(e.n)+'</span><span class="sub">'+esc(e.com+(e.st?' · '+e.st:''))+'</span></a>'+st+'</div>';}).join('')+'</div>';
+  v.innerHTML=h;
+};
+ACTIONS['route-skip']=el=>{TOUR.skip=Object.assign({},TOUR.skip,{[el.dataset.id]:TODAY});saveDraft();render();};
+ACTIONS['route-unskip']=el=>{const s=Object.assign({},TOUR.skip);delete s[el.dataset.id];TOUR.skip=s;saveDraft();render();};
+ACTIONS['route-end']=async()=>{if(await confirmBox('Terminer la tournée ? Les arrêts non visités restent dans la liste « Tournées ».','Terminer'))go('tournees');};
+ACTIONS['route-start']=()=>{if(!TOUR.stops.length){toast('Ajoute d’abord des arrêts.');return;}if(!TOUR.date)TOUR.date=TODAY;saveDraft();go('route');};
+
+/* ---------- agenda du téléphone : tournée et relances ---------- */
+function icsEvent(o){
+  return ['BEGIN:VEVENT','UID:'+o.uid+'@radar-fournil','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,''),'DTSTART:'+o.start,'DTEND:'+o.end,'SUMMARY:'+icsEsc(o.title),'LOCATION:'+icsEsc(o.loc||''),'DESCRIPTION:'+icsEsc(o.desc||''),
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(o.title),'TRIGGER:-PT'+(o.alarm||10)+'M','END:VALARM','END:VEVENT'].join('\r\n');
+}
+const icsWrap=evs=>['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Radar Fournil//FR','CALSCALE:GREGORIAN',...evs,'END:VCALENDAR'].join('\r\n');
+const dtLocal=d=>isoDay(d).replace(/-/g,'')+'T'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'00';
+function planTour(date,start,visitMin){
+  const [h,m]=(start||'09:00').split(':').map(Number);let t=new Date(date+'T00:00:00');t.setHours(h,m||0,0,0);
+  const out=[];let prev=null;
+  for(const id of TOUR.stops){
+    const e=P(id);if(!e)continue;const c=coords(e);
+    if(prev&&c){const d=km(prev,c)*1.35;t=new Date(t.getTime()+Math.max(4,Math.round(d/25*60+3))*60000);}
+    const st=new Date(t),en=new Date(t.getTime()+visitMin*60000);
+    out.push({e,start:st,end:en,open:openAt(e,st)});t=en;if(c)prev=c;
+  }
+  return out;
+}
+ACTIONS['tour-ics']=()=>{
+  if(!TOUR.stops.length){toast('Ajoute d’abord des arrêts à la tournée.');return;}
+  const date=TOUR.date||TODAY;
+  openModal('📅 Tournée dans mon agenda','<p class="small muted">Un rendez-vous par boulangerie, avec l’adresse, ce qu’il y a à faire et un rappel 10 min avant. Les heures sont estimées (trajet compris).</p><form data-form="modal" class="form">'
+   +field('Date','date',date,'type="date" required')+field('Départ','start','09:00','type="time" required')+select('Durée par visite','dur',[['15','15 min'],['20','20 min'],['30','30 min'],['45','45 min']],'20')
+   +'<div class="full" id="ics-prev"></div>'+submitRow('📅 Ajouter à l’agenda')+'</form>',v=>{
+    TOUR.date=v.date;saveDraft();
+    const plan=planTour(v.date,v.start,+v.dur||20);
+    const evs=plan.map((p,i)=>icsEvent({uid:'tour-'+p.e.id+'-'+v.date,start:dtLocal(p.start),end:dtLocal(p.end),title:'🥖 '+(i+1)+'/'+plan.length+' '+p.e.n,loc:fullAddress(p.e),
+      desc:todoFor(p.e)+(p.e.tel&&!p.e.locked?'\nTél. : '+p.e.tel:'')+(p.open&&!p.open.open?'\n⚠️ Horaires : '+p.open.txt:'')}));
+    CAP.downloads.save({filename:'tournee-'+v.date+'.ics',data:icsWrap(evs)});
+    toast('📅 Ouvre le fichier puis « Ajouter tout »');
+  });
+  const prev=()=>{const f=$('#overlay form');if(!f)return;const p=planTour(f.date.value||date,f.start.value||'09:00',+f.dur.value||20);
+    $('#ics-prev').innerHTML='<div class="rows">'+p.map((x,i)=>'<div class="row"><span class="stop-n">'+(i+1)+'</span><div class="grow"><strong class="num">'+String(x.start.getHours()).padStart(2,'0')+':'+String(x.start.getMinutes()).padStart(2,'0')+'</strong> '+esc(x.e.n)+(x.open&&!x.open.open?'<div class="sub" style="color:var(--crit-fg)">⚠️ '+esc(x.open.txt)+' à cette heure</div>':'')+'</div></div>').join('')+'</div>';};
+  prev();$('#overlay form').addEventListener('input',prev);
+};
+ACTIONS['all-ics']=()=>{
+  const items=nextItems().filter(i=>i.date>=TODAY);
+  const sp=pendingSamples();
+  if(!items.length&&!sp.length){toast('Aucune relance à venir.');return;}
+  const evs=items.map(i=>{const s=new Date(i.date+'T'+(i.time||'09:00')+':00'),en=new Date(s.getTime()+30*60000);
+    return icsEvent({uid:'rel-'+i.e.id+'-'+i.date+'-'+(i.aid||'n'),start:dtLocal(s),end:dtLocal(en),title:'🥖 '+i.label+' – '+i.e.n,loc:fullAddress(i.e),desc:todoFor(i.e)+(i.e.tel&&!i.e.locked?'\nTél. : '+i.e.tel:''),alarm:15});});
+  sp.filter(x=>!(x.e.f.next&&x.e.f.next.date>=TODAY)).forEach(x=>{const d=new Date(addDays(Math.max(0,7-x.days))+'T10:00:00'),en=new Date(d.getTime()+30*60000);
+    evs.push(icsEvent({uid:'ech-'+x.e.id+'-'+x.a.id,start:dtLocal(d),end:dtLocal(en),title:'🧪 Avis échantillon – '+x.e.n,loc:fullAddress(x.e),desc:'Échantillon laissé le '+frDate(x.a.date)+(x.a.sampleWhat?' : '+x.a.sampleWhat:''),alarm:15}));});
+  CAP.downloads.save({filename:'relances-radar-fournil.ics',data:icsWrap(evs)});
+  toast('📅 '+plural(evs.length,'rappel')+' : ouvre le fichier puis « Ajouter tout »');
+};
+
+/* ---------- 🏆 Mes visites : calendrier, défi et historique ---------- */
+function visitLog(){
+  const out=[];
+  for(const [id,f] of ST.fiches){const e=P(id);if(!e)continue;(f.act||[]).filter(a=>a.done&&(a.type==='visite'||a.type==='rdv')&&a.date).forEach(a=>out.push({id,e,a,date:a.date}));}
+  out.sort((x,y)=>(x.date+(x.a.time||'')).localeCompare(y.date+(y.a.time||'')));
+  const seen=new Set();out.forEach(v=>{v.first=!seen.has(v.id);seen.add(v.id);});
+  return out;
+}
+const mondayOf=d=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()-((x.getDay()+6)%7));return isoDay(x);};
+const goalWeek=()=>num((meta('settings')||{}).goalWeek)||15;
+function visitStats(){
+  const log=visitLog(),byDay=new Map();
+  log.forEach(v=>{const d=byDay.get(v.date)||{n:0,nouveaux:0,ids:new Set(),list:[]};if(!d.ids.has(v.id)){d.ids.add(v.id);d.n++;if(v.first)d.nouveaux++;}d.list.push(v);byDay.set(v.date,d);});
+  /* série : jours ouvrés consécutifs avec au moins une visite (samedi et dimanche ne cassent pas la série) */
+  let streak=0,d=new Date(NOW);d.setHours(12,0,0,0);
+  if(!byDay.has(isoDay(d)))d.setDate(d.getDate()-1);
+  for(let k=0;k<400;k++){const s=isoDay(d),wd=d.getDay();if(byDay.has(s))streak++;else if(wd!==0&&wd!==6)break;d.setDate(d.getDate()-1);}
+  const wk=mondayOf(TODAY),week=[...byDay].filter(([k])=>k>=wk&&k<=TODAY).reduce((a,[,x])=>a+x.n,0);
+  const weeks=new Map();byDay.forEach((x,k)=>{const m=mondayOf(k);weeks.set(m,(weeks.get(m)||0)+x.n);});
+  const bestDay=[...byDay].sort((a,b)=>b[1].n-a[1].n)[0]||null,bestWeek=Math.max(0,...weeks.values());
+  const month=TODAY.slice(0,7),mVis=log.filter(v=>v.date.startsWith(month));
+  const clientsMonth=[...ST.fiches.values()].filter(f=>f.st==='client'&&String(f.clientDepuis||'').startsWith(month)).length;
+  const samples=log.filter(v=>v.a.sample).length;
+  return {log,byDay,streak,week,goal:goalWeek(),bestDay,bestWeek,monthVisits:new Set(mVis.map(v=>v.date+v.id)).size,monthNew:mVis.filter(v=>v.first).length,clientsMonth,samples,total:new Set(log.map(v=>v.id)).size};
+}
+function badges(s){
+  const clients=[...ST.fiches.values()].filter(f=>f.st==='client').length;
+  return [['🥉','Première visite',s.log.length>=1],['🔥','3 jours d’affilée',s.streak>=3],['🚀','5 visites en un jour',!!(s.bestDay&&s.bestDay[1].n>=5)],['💯','Objectif de la semaine',s.bestWeek>=s.goal],['🧪','5 échantillons laissés',s.samples>=5],['⭐','Premier client',clients>=1],['🗺️','50 établissements visités',s.total>=50],['🏆','10 jours d’affilée',s.streak>=10]];
+}
+function challengeCard(s){
+  const pct=Math.min(100,Math.round(s.week/s.goal*100)),rest=Math.max(0,s.goal-s.week);
+  const msg=s.week>=s.goal?'🎉 Objectif de la semaine atteint, bravo !':s.week===0?'💪 Première visite de la semaine à faire !':'💪 Plus que '+plural(rest,'visite')+' pour ton objectif';
+  return '<a class="near off" href="#visites" style="border-color:var(--'+(s.week>=s.goal?'good-soft':'accent-soft')+')"><span class="ico">'+(s.streak>=3?'🔥':'🏆')+'</span><span class="grow"><span class="k">'+(s.streak?'Série : '+plural(s.streak,'jour')+' d’affilée':'Mes visites')+' · '+s.week+' / '+s.goal+' cette semaine</span><div class="n" style="white-space:normal">'+esc(msg)+'</div><div class="prog" style="margin-top:6px;height:7px"><i style="width:'+pct+'%"></i></div></span></a>';
+}
+let CAL_M=null,CAL_SEL=null,VIS_F='',VIS_Q='';
+VIEWS.visites=v=>{
+  const s=visitStats();
+  if(!CAL_M)CAL_M=TODAY.slice(0,7);
+  if(!CAL_SEL)CAL_SEL=TODAY;
+  const pct=Math.min(100,Math.round(s.week/s.goal*100));
+  let h=banner()+'<div class="hello"><div><div class="date">Ton suivi et ton défi</div><h1>🏆 Mes visites</h1></div>'+(s.log.length?'<button class="btn sm ghost" data-act="share-day">📤 Bilan du jour</button>':'')+'</div>';
+  h+='<div class="kpis"><div class="kpi"><b>'+(s.streak>=3?'🔥 ':'')+s.streak+'</b><span>Jours d’affilée</span></div><div class="kpi"><b>'+s.monthVisits+'</b><span>Visites ce mois</span></div><div class="kpi"><b>'+s.monthNew+'</b><span>Nouveaux prospectés</span></div><div class="kpi"><b>⭐ '+s.clientsMonth+'</b><span>Clients gagnés ce mois</span></div></div>';
+  h+='<section class="panel"><div class="sec-title"><h2>🎯 Objectif de la semaine</h2><button class="btn sm ghost" data-act="goal">Modifier</button></div><div class="sec-title"><span style="font-size:1.6rem;font-weight:800">'+s.week+' <span class="muted" style="font-size:1rem">/ '+s.goal+' visites</span></span><span class="small muted">'+pct+' %</span></div><div class="prog"><i style="width:'+pct+'%"></i></div><p class="small">'+(s.week>=s.goal?'🎉 Objectif atteint ! Record de la semaine : '+s.bestWeek+'.':'💪 Plus que <strong>'+plural(s.goal-s.week,'visite')+'</strong> d’ici dimanche.')+(s.bestDay?' · Record en un jour : <strong>'+s.bestDay[1].n+'</strong> ('+frDate(s.bestDay[0])+')':'')+'</p></section>';
+  /* calendrier */
+  const [Y,M]=CAL_M.split('-').map(Number),first=new Date(Y,M-1,1,12),days=new Date(Y,M,0).getDate(),off=(first.getDay()+6)%7;
+  const mName=(m=>m.charAt(0).toUpperCase()+m.slice(1))(first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}));
+  let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
+  let mTot=0;
+  for(let dd=1;dd<=days;dd++){
+    const k=Y+'-'+String(M).padStart(2,'0')+'-'+String(dd).padStart(2,'0'),x=s.byDay.get(k),n=x?x.n:0;mTot+=n;
+    const lv=n===0?0:n<=1?1:n<=2?2:n<=4?3:4;
+    cells+='<button type="button" class="d l'+lv+(k===TODAY?' today':'')+(k===CAL_SEL?' sel':'')+(k>TODAY?' fut':'')+'" data-act="cal-day" data-d="'+k+'" aria-label="'+esc(frDate(k)+' : '+plural(n,'visite'))+'"><span class="dn">'+dd+'</span>'+(n?'<span class="dc">'+n+'</span>':'')+'</button>';
+  }
+  h+='<section class="panel"><div class="sec-title"><button class="btn sm ghost" data-act="cal-m" data-d="-1" aria-label="Mois précédent">‹</button><h2>'+esc(mName)+' · '+plural(mTot,'visite')+'</h2><button class="btn sm ghost" data-act="cal-m" data-d="1" aria-label="Mois suivant"'+(CAL_M>=TODAY.slice(0,7)?' disabled':'')+'>›</button></div>'
+   +'<div class="cal"><span class="wd">L</span><span class="wd">M</span><span class="wd">M</span><span class="wd">J</span><span class="wd">V</span><span class="wd">S</span><span class="wd">D</span>'+cells+'</div>'
+   +'<div class="legend"><span><i class="lg l0"></i>0</span><span><i class="lg l1"></i>1</span><span><i class="lg l2"></i>2</span><span><i class="lg l3"></i>3-4</span><span><i class="lg l4"></i>5 et +</span></div>';
+  const sel=s.byDay.get(CAL_SEL);
+  h+='<div class="sec-title" style="margin-top:4px"><h3>'+esc(new Date(CAL_SEL+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}))+'</h3><span class="small muted">'+(sel?plural(sel.n,'visite')+(sel.nouveaux?' dont '+sel.nouveaux+' nouveau'+(sel.nouveaux>1?'x':''):''):'')+'</span></div>'
+   +(sel?'<div class="rows">'+sel.list.map(x=>prospectRow(x.e,x.first?'<span class="chip good">Nouveau</span>':'',esc((x.a.time?x.a.time+' · ':'')+(RESSENTI[x.a.ressenti]?RESSENTI[x.a.ressenti][0]+' ':'')+(x.a.text||ACT_TYPES[x.a.type]).slice(0,110)))).join('')+'</div>':'<p class="muted small">'+(CAL_SEL>TODAY?'Jour à venir.':'Aucune visite ce jour-là.')+'</p>')+'</section>';
+  /* badges */
+  const B=badges(s);
+  h+='<section class="panel"><h2>🎖️ Badges · '+B.filter(b=>b[2]).length+' / '+B.length+'</h2><div class="badges">'+B.map(([em,l,ok])=>'<div class="badge-c'+(ok?' on':'')+'"><span class="e">'+(ok?em:'🔒')+'</span><span>'+esc(l)+'</span></div>').join('')+'</div></section>';
+  /* tous les établissements visités */
+  const byId=new Map();s.log.forEach(x=>{const r=byId.get(x.id)||{e:x.e,n:0,last:null,firstDate:x.date};r.n++;r.last=x;byId.set(x.id,r);});
+  let list=[...byId.values()].sort((a,b)=>(b.last.date+(b.last.a.time||'')).localeCompare(a.last.date+(a.last.a.time||'')));
+  const cnt={'':list.length,client:list.filter(r=>r.e.statut==='client').length,prospect:list.filter(r=>r.e.statut!=='client').length,revoir:list.filter(r=>r.e.f.next).length};
+  if(VIS_F==='client')list=list.filter(r=>r.e.statut==='client');else if(VIS_F==='prospect')list=list.filter(r=>r.e.statut!=='client');else if(VIS_F==='revoir')list=list.filter(r=>r.e.f.next);
+  if(VIS_Q){const t=norm(VIS_Q).split(' ');list=list.filter(r=>t.every(x=>r.e.q.includes(x)));}
+  h+='<section class="panel"><div class="sec-title"><h2>📒 Tous les établissements visités</h2><span class="small muted">'+plural(s.total,'établissement')+'</span></div>'
+   +'<input type="search" placeholder="Rechercher un nom, une ville…" value="'+esc(VIS_Q)+'" data-input="visq" aria-label="Rechercher dans les établissements visités">'
+   +'<div class="actions">'+[['','Tous'],['client','⭐ Clients'],['prospect','Prospects'],['revoir','🔁 À revoir']].map(([k,l])=>'<button class="btn sm'+(VIS_F===k?' primary':'')+'" data-act="vis-f" data-f="'+k+'">'+l+' ('+cnt[k]+')</button>').join('')+'</div>'
+   +(list.length?'<div class="rows" id="vis-list">'+list.slice(0,200).map(r=>prospectRow(r.e,'<span class="small muted num" style="white-space:nowrap">'+plural(r.n,'visite')+'</span>',esc('Dernière : '+frDate(r.last.date)+' '+(RESSENTI[r.last.a.ressenti]?RESSENTI[r.last.a.ressenti][0]:'')+' · '+STATUS[r.e.statut]+(r.e.f.next&&r.e.f.next.date?' · 📅 '+frDate(r.e.f.next.date):'')))).join('')+'</div>':'<p class="muted">'+(s.total?'Aucun résultat.':'Pas encore de visite notée. Ton premier compte-rendu apparaîtra ici 💪')+'</p>')+'</section>';
+  v.innerHTML=h;
+};
+ACTIONS['cal-day']=el=>{CAL_SEL=el.dataset.d;render();};
+ACTIONS['cal-m']=el=>{const [y,m]=CAL_M.split('-').map(Number),d=new Date(y,m-1+Number(el.dataset.d),1,12);CAL_M=isoDay(d).slice(0,7);render();};
+ACTIONS['vis-f']=el=>{VIS_F=el.dataset.f;render();};
+INPUTS.visq=el=>{clearTimeout(INPUTS.visq.t);INPUTS.visq.t=setTimeout(()=>{VIS_Q=el.value;const pos=el.selectionStart;render();const i=$('input[data-input=visq]');if(i){i.focus();try{i.setSelectionRange(pos,pos);}catch(x){}}},250);};
+ACTIONS.goal=()=>openModal('🎯 Objectif de la semaine','<form data-form="modal" class="form">'+field('Nombre de visites par semaine','goal',goalWeek(),'type="number" min="1" max="100" required')+submitRow()+'</form>',v=>{const n=Math.max(1,Math.min(100,num(v.goal)||15));return saveMeta('settings',{...(meta('settings')||{}),goalWeek:n});});
 
 /* Démarrage. */
 CAP.downloads={save({filename,data}){

@@ -1973,21 +1973,31 @@ function feuxPanel(e){
 
 /* ---------- GPS ---------- */
 const GPS={pos:null,acc:null,err:null,watch:null,at:0,shown:null};
-function startGPS(){
-  if(!('geolocation' in navigator)){GPS.err='Ce téléphone ne donne pas accès à la position.';scheduleRender();return;}
-  if(GPS.watch!==null)return;
-  GPS.err=null;
-  GPS.watch=navigator.geolocation.watchPosition(p=>{
-    const np=[p.coords.latitude,p.coords.longitude],first=!GPS.pos,moved=GPS.shown?km(GPS.shown,np)*1000:1e9;
-    GPS.pos=np;GPS.acc=Math.round(p.coords.accuracy);GPS.at=Date.now();store.set('gpsOn',true);
-    if(first||moved>30){GPS.shown=np;if(['proche','tableau','fiche'].includes(VIEW.name)&&!MODAL)scheduleRender();}
-  },err=>{
-    GPS.err=err.code===1?'Accès à la position refusé. Autorise la localisation pour Radar Fournil dans les réglages du téléphone.':err.code===3?'Position introuvable pour le moment (pas de signal GPS ?). Réessaie à l’extérieur.':'Position indisponible.';
-    if(err.code===1){navigator.geolocation.clearWatch(GPS.watch);GPS.watch=null;store.set('gpsOn',false);}
-    scheduleRender();
-  },{enableHighAccuracy:true,maximumAge:15000,timeout:30000});
+function gpsOk(p){
+  const np=[p.coords.latitude,p.coords.longitude],first=!GPS.pos,moved=GPS.shown?km(GPS.shown,np)*1000:1e9;
+  GPS.pos=np;GPS.acc=Math.round(p.coords.accuracy);GPS.at=Date.now();GPS.err=null;store.set('gpsOn',true);
+  if(first||moved>30){GPS.shown=np;if(['proche','tableau','fiche'].includes(VIEW.name)&&!MODAL)scheduleRender();}
 }
-ACTIONS.gps=()=>{startGPS();toast('📍 Recherche de ta position…');};
+function gpsErr(err){
+  if(err.code===1){
+    GPS.err='Accès à la position refusé. Sur iPhone : Réglages › Confidentialité et sécurité › Service de localisation (activé) › Sites Safari › « Lorsque l’app est active » + « Position exacte ». Puis ferme et rouvre l’appli.';
+    if(GPS.watch!==null)navigator.geolocation.clearWatch(GPS.watch);GPS.watch=null;store.set('gpsOn',false);
+  }else if(!GPS.pos){
+    GPS.err=(navigator.onLine?'Position pas encore trouvée.':'Hors ligne, le GPS met plus de temps à te trouver (jusqu’à 1 à 2 minutes).')+' Reste à l’extérieur, l’appli ouverte, ou touche « Réessayer ».';
+  }
+  scheduleRender();
+}
+function startGPS(force){
+  if(!('geolocation' in navigator)){GPS.err='Ce téléphone ne donne pas accès à la position.';scheduleRender();return;}
+  if(GPS.watch!==null&&!force)return;
+  if(GPS.watch!==null){navigator.geolocation.clearWatch(GPS.watch);GPS.watch=null;}
+  GPS.err=null;
+  /* 1. position rapide (dernière connue, précision réduite) 2. suivi précis, avec un délai long pour le GPS sans réseau */
+  navigator.geolocation.getCurrentPosition(gpsOk,()=>{},{enableHighAccuracy:false,maximumAge:600000,timeout:15000});
+  GPS.watch=navigator.geolocation.watchPosition(gpsOk,gpsErr,{enableHighAccuracy:true,maximumAge:30000,timeout:90000});
+  scheduleRender();
+}
+ACTIONS.gps=()=>{startGPS(true);toast('📍 Recherche de ta position…');};
 const distTxt=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
 const travelTxt=m=>m<1200?'🚶 '+Math.max(1,Math.round(m/80))+' min à pied':'🚗 '+Math.max(2,Math.round(m/1000/22*60+2))+' min en voiture';
 function nearby(max){
@@ -2030,7 +2040,7 @@ VIEWS.proche=v=>{
   let h=banner()+'<div class="hello"><div><div class="date">Les boulangeries autour de toi</div><h1>📍 Autour de moi</h1></div>'+(GPS.pos?'<span class="offline-pill"><i></i>GPS actif'+(GPS.acc?' · ± '+GPS.acc+' m':'')+'</span>':'')+'</div>';
   if(!GPS.pos){
     h+='<section class="panel" style="align-items:flex-start"><h2>Où es-tu ?</h2><p>Active ta position : l’appli te dit à côté de quelle boulangerie tu te trouves, ce qu’il y a à y faire, et liste les autres dans le coin.</p><p class="small muted">Le GPS du téléphone fonctionne sans internet. Ta position reste dans le téléphone : elle n’est envoyée nulle part.</p>'
-     +(GPS.err?'<div class="notice warn">'+esc(GPS.err)+'</div>':'')+'<button class="btn primary" data-act="gps">'+(GPS.watch!==null?'⏳ Recherche en cours…':'📍 Activer ma position')+'</button></section>';
+     +(GPS.err?'<div class="notice warn">'+esc(GPS.err)+'</div>':'')+(GPS.watch!==null&&!GPS.err?'<p class="small">⏳ Recherche de ta position en cours…</p>':'')+'<button class="btn primary" data-act="gps">'+(GPS.watch!==null||GPS.err?'🔄 Réessayer':'📍 Activer ma position')+'</button></section>';
     v.innerHTML=h;return;
   }
   const all=nearby(NEAR_R),list=all.filter(x=>x.e.feu.k!=='r'||x.e.statut==='client'||x.m<=300);
